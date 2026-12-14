@@ -563,7 +563,8 @@
   const SUPABASE_KEY = 'sb_publishable_jnpEULbxFybH_UwyJaocAg_AClDl2Mk';
   const SYNC_TABLE = 'fotea_state';
   const STORAGE_KEY = 'bolt-manager-v1'; // păstrat pentru a nu pierde datele existente
-  const SEED_SOURCE = 'totalizare-utilizator-2026-12-14';
+  const RESET_VERSION = 1;
+  const START_DATE = '2026-12-14';
 
   const DEFAULT_SETTINGS = {
     car: 'Dacia Logan',
@@ -571,12 +572,12 @@
     engine: '1.0 benzină + GPL',
     fleet: 'GLE PERFORMANCE SRL',
     rent: 600,
-    rentStart: '2026-12-04',
-    rentFirstPeriodEnd: '2026-12-06',
-    rentFirstPeriodAmount: 257.13,
-    workbookFirstPeriodAmount: 184.26,
-    accountingFirstPeriodAmount: 25,
-    workbookStart: '2026-12-07',
+    rentStart: START_DATE,
+    rentFirstPeriodEnd: '2026-12-13',
+    rentFirstPeriodAmount: 0,
+    workbookFirstPeriodAmount: 0,
+    accountingFirstPeriodAmount: 0,
+    workbookStart: START_DATE,
     workbookWeekly: 430,
     accountingWeekly: 25,
     fleetRate: 10
@@ -592,7 +593,8 @@
   const emptyState = () => ({
     theme: 'light',
     settings: { ...DEFAULT_SETTINGS },
-    days: [], fuel: [], expenses: [], docs: [], odometer: []
+    days: [], fuel: [], expenses: [], docs: [], odometer: [],
+    deleted: [] // id-urile șterse – ca să nu reapară de pe alt dispozitiv
   });
 
   /* =========================================================
@@ -655,6 +657,7 @@
       if (!Array.isArray(out[k])) out[k] = [];
       out[k].forEach(x => { if (x && !x.id) x.id = uid(); }); // id unic pentru ștergere
     });
+    if (!Array.isArray(out.deleted)) out.deleted = [];
     delete out.settlements; // deconturile se introduc manual în activitatea zilnică
     if (out.theme !== 'dark') out.theme = 'light';
     return out;
@@ -665,30 +668,49 @@
     catch { return normalize(null); }
   }
 
-  // Alimentările cumulate declarate până la 14.12.2026 – se adaugă o singură dată
-  // (dacă le ștergi, nu mai apar la loc).
-  function seedFuelTotals() {
-    if (db.seedDone) return;
-    db.seedDone = true;
-    if (db.fuel.some(x => x.source === SEED_SOURCE)) return;
-    db.fuel.push(
-      { id: uid(), date: '2026-12-14', type: 'GPL', liters: 252.63, price: 4.75, cost: 1200, odo: 0,
-        notes: 'Total alimentări declarate până la 14.12.2026; volum calculat din 1.200 lei / 4,75 lei/L.', source: SEED_SOURCE },
-      { id: uid(), date: '2026-12-14', type: 'Benzină', liters: 5.57, price: 8.98, cost: 50, odo: 0,
-        notes: 'Total alimentări declarate până la 14.12.2026; volum calculat din 50 lei / 8,98 lei/L.', source: SEED_SOURCE }
-    );
-  }
-
   let db = loadLocal();
+  // Resetare unică a evidenței: păstrăm doar configurația mașinii și costurile fixe noi.
+  // Versiunea se sincronizează în cloud, astfel încât al doilea dispozitiv să preia resetarea, nu să o repete.
+  if (db.resetVersion !== RESET_VERSION) {
+    db = emptyState();
+    db.resetVersion = RESET_VERSION;
+    db.seedDone = true;
+    db.odometer.push({ id: 'odo-start-' + RESET_VERSION, date: START_DATE, value: 118499, km: 0, notes: 'Kilometraj inițial – început evidență Fotea.' });
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+  }
   let currentPage = 'dashboard';
 
-  function save() {
+  function writeLocal() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+      return true;
     } catch (err) {
       console.error('Salvare locală eșuată:', err);
       return false;
     }
+  }
+
+  // Combină datele de pe două dispozitive: păstrează toate înregistrările (după id),
+  // elimină ce a fost șters pe oricare dintre ele, iar la setări câștigă cea mai recentă modificare.
+  function mergeStates(local, remote) {
+    const deleted = new Set([...(remote.deleted || []), ...(local.deleted || [])]);
+    const newerSettings = (local.settingsAt || 0) >= (remote.settingsAt || 0) ? local : remote;
+    const out = { ...remote, ...local, settings: newerSettings.settings, settingsAt: newerSettings.settingsAt || 0, deleted: [...deleted] };
+    LIST_KEYS.forEach(k => {
+      const byId = new Map();
+      (remote[k] || []).forEach(x => byId.set(x.id, x));
+      (local[k] || []).forEach(x => byId.set(x.id, x));
+      out[k] = [...byId.values()].filter(x => !deleted.has(x.id));
+    });
+    return out;
+  }
+
+  function dataSignature(state) {
+    return JSON.stringify([state.settings, ...LIST_KEYS.map(k => (state[k] || []).map(x => x.id).sort()), [...(state.deleted || [])].sort()]);
+  }
+
+  function save() {
+    if (!writeLocal()) return false;
     if (sync.ready && sync.user) {
       clearTimeout(sync.timer);
       sync.timer = setTimeout(pushRemote, 650);
@@ -978,7 +1000,7 @@
     const items = [...db.odometer].reverse();
     const rows = items.map(x => [x.date, num(x.value).toLocaleString('ro-RO'), dash(x.km), x.notes || '—']);
     return `
-      ${pageHead('Mașina mea', 'Date tehnice și kilometraj')}
+      ${pageHead('Mașina mea', 'Introdu kilometrajul din bord în fiecare seară')}
       <div class="grid">
         ${card('Mașină', esc(db.settings.car), 'An ' + esc(db.settings.year))}
         ${card('Motorizare', esc(db.settings.engine), '')}
@@ -986,11 +1008,11 @@
         ${card('Kilometraj actual', last ? num(last.value).toLocaleString('ro-RO') + ' km' : 'Neînregistrat', last ? 'Ultima citire: ' + esc(last.date) : 'Adaugă prima citire')}
       </div>
       <div class="card section">
-        <h3>Adaugă kilometraj</h3>
+        <h3>Citire kilometraj de seară</h3>
         <form id="odoForm">
           <div class="formgrid">
             <div class="field"><label>Data</label><input name="date" type="date" value="${today()}" required></div>
-            <div class="field"><label>Kilometraj bord (km)</label><input name="value" type="number" min="0" required placeholder="Ex. 128500"></div>
+            <div class="field"><label>Kilometraj bord în această seară (km)</label><input name="value" type="number" min="118499" required placeholder="Ex. 118650"></div>
             <div class="field"><label>Km parcurși de la ultima citire</label><input name="km" type="number" min="0" placeholder="Gol = se calculează automat"></div>
             <div class="field"><label>Observații</label><input name="notes" placeholder="Ex. început evidență"></div>
           </div>
@@ -1224,12 +1246,17 @@
       next.rentFirstPeriodEnd ||= DEFAULT_SETTINGS.rentFirstPeriodEnd;
       next.workbookStart ||= DEFAULT_SETTINGS.workbookStart;
       db.settings = next;
+      db.settingsAt = Date.now();
       commit();
     },
 
     docForm(form) {
       const file = form.elements.file.files[0];
       if (!file) return;
+      if (file.size > 1.5 * 1024 * 1024) {
+        alert('Fișierul are peste 1,5 MB. Fă o poză la rezoluție mai mică sau un PDF mai mic, ca să nu blocheze sincronizarea.');
+        return;
+      }
       const reader = new FileReader();
       reader.onload = () => {
         db.docs.push({
@@ -1380,27 +1407,73 @@
   /* =========================================================
      10. SINCRONIZARE (Supabase)
      ========================================================= */
-  const sync = { client: null, user: null, ready: false, timer: null, busy: false };
+  const sync = { client: null, user: null, ready: false, timer: null, busy: false, pending: false, lastRemoteMs: 0, retry: null };
+  const timeMs = t => (t ? new Date(t).getTime() || 0 : 0);
 
   function setStatus(text) { document.getElementById('syncStatus').textContent = text; }
   function authMessage(text) { document.getElementById('authMessage').textContent = text; }
   function showGate(show) { document.getElementById('authGate').classList.toggle('hidden', !show); }
 
+  async function readRemote() {
+    const { data, error } = await sync.client.from(SYNC_TABLE).select('payload, updated_at').eq('user_id', sync.user.id).maybeSingle();
+    if (error) throw error;
+    return data && data.payload && data.payload.resetVersion === RESET_VERSION ? data : null;
+  }
+
+  // Aduce în aplicație ce s-a salvat între timp de pe alt dispozitiv. Întoarce true dacă s-a schimbat ceva.
+  function absorbRemote(remote) {
+    if (!remote) return false;
+    sync.lastRemoteMs = timeMs(remote.updated_at);
+    const before = dataSignature(db);
+    db = normalize(mergeStates(db, remote.payload));
+    db.seedDone = true;
+    writeLocal();
+    if (dataSignature(db) === before) return false;
+    render();
+    return true;
+  }
+
+  // Trimite datele în cont. Citește întâi ce e acolo și combină, ca să nu se piardă nimic.
   async function pushRemote() {
-    if (!sync.ready || !sync.user || sync.busy) return;
+    if (!sync.ready || !sync.user) return;
+    if (sync.busy) { sync.pending = true; return; }
     sync.busy = true;
+    sync.pending = false;
+    clearTimeout(sync.retry);
     try {
+      const remote = await readRemote();
+      if (remote && timeMs(remote.updated_at) !== sync.lastRemoteMs) absorbRemote(remote);
+      const updatedAt = new Date().toISOString();
       const { error } = await sync.client.from(SYNC_TABLE).upsert(
-        { user_id: sync.user.id, payload: db, updated_at: new Date().toISOString() },
+        { user_id: sync.user.id, payload: db, updated_at: updatedAt },
         { onConflict: 'user_id' }
       );
       if (error) throw error;
+      const saved = await readRemote();
+      sync.lastRemoteMs = saved ? timeMs(saved.updated_at) : timeMs(updatedAt);
       setStatus('Sincronizat');
     } catch (err) {
       console.error('Fotea sync:', err);
-      setStatus('Eroare la salvare');
+      setStatus('Nesincronizat – reîncerc');
+      sync.retry = setTimeout(pushRemote, 15000);
     } finally {
       sync.busy = false;
+      if (sync.pending) pushRemote();
+    }
+  }
+
+  // La revenirea în aplicație: verifică dacă celălalt dispozitiv a salvat ceva nou.
+  async function pullRemote() {
+    if (!sync.ready || !sync.user || sync.busy) return;
+    try {
+      const remote = await readRemote();
+      if (!remote || timeMs(remote.updated_at) === sync.lastRemoteMs) return;
+      const remoteSig = dataSignature(normalize(remote.payload));
+      absorbRemote(remote);
+      if (dataSignature(db) !== remoteSig) save(); // avem aici ceva ce lipsește din cont
+      else setStatus('Sincronizat');
+    } catch (err) {
+      console.error('Fotea pull:', err);
     }
   }
 
@@ -1408,25 +1481,15 @@
     sync.user = user;
     setStatus('Se sincronizează…');
 
-    const { data, error } = await sync.client.from(SYNC_TABLE).select('payload').eq('user_id', user.id).maybeSingle();
-    if (error) throw error;
-
-    if (data && data.payload) {
-      db = normalize(data.payload);
-      db.seedDone = true; // datele din cont sunt cele valabile; nu mai adăugăm totalurile inițiale
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
-    } else {
-      const { error: upErr } = await sync.client.from(SYNC_TABLE).upsert(
-        { user_id: user.id, payload: db, updated_at: new Date().toISOString() },
-        { onConflict: 'user_id' }
-      );
-      if (upErr) throw upErr;
-    }
+    // Dacă în cont există deja date (după resetare), le combinăm cu cele de pe acest dispozitiv.
+    // Dacă nu, contul primește datele de aici.
+    const remote = await readRemote();
+    if (remote) absorbRemote(remote);
 
     sync.ready = true;
     showGate(false);
-    setStatus('Sincronizat');
     render();
+    await pushRemote();
   }
 
   async function initSync() {
@@ -1532,15 +1595,21 @@
       const what = item.name ? `documentul „${item.name}”` : `înregistrarea din ${item.date || 'această zi'}`;
       if (!confirm(`Sigur ștergi ${what}? Nu se poate anula.`)) return;
       db[listName] = list.filter(x => x.id !== item.id);
+      db.deleted.push(item.id);
       commit();
     },
     signOut() { sync.client?.auth.signOut(); },
     syncNow() { pushRemote(); },
     resetData() {
       if (!confirm('Sigur vrei să ștergi toate datele? Descarcă un backup înainte.')) return;
-      const theme = db.theme;
+      const old = db;
       db = emptyState();
-      db.theme = theme;
+      db.theme = old.theme;
+      db.settings = old.settings;
+      db.settingsAt = old.settingsAt || 0;
+      db.resetVersion = RESET_VERSION;
+      db.seedDone = true;
+      db.deleted = [...old.deleted, ...LIST_KEYS.flatMap(k => old[k].map(x => x.id))];
       commit();
     }
   };
@@ -1589,7 +1658,14 @@
     const reader = new FileReader();
     reader.onload = () => {
       try {
-        db = normalize(JSON.parse(reader.result));
+        const imported = normalize(JSON.parse(reader.result));
+        const keep = new Set(LIST_KEYS.flatMap(k => imported[k].map(x => x.id)));
+        const replaced = LIST_KEYS.flatMap(k => db[k].map(x => x.id)).filter(id => !keep.has(id));
+        imported.deleted = [...new Set([...db.deleted, ...imported.deleted, ...replaced])].filter(id => !keep.has(id));
+        imported.resetVersion = RESET_VERSION;
+        imported.seedDone = true;
+        imported.settingsAt = Date.now();
+        db = imported;
         commit();
         alert('Backup importat.');
       } catch {
@@ -1599,10 +1675,16 @@
     reader.readAsText(file);
   });
 
+  // Revenire în aplicație (ex. de pe iPhone pe laptop) → aduce ultimele date din cont
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pullRemote(); });
+  window.addEventListener('focus', pullRemote);
+  // Internetul a revenit → trimite ce a rămas nesincronizat
+  window.addEventListener('online', () => pushRemote());
+
   /* =========================================================
      13. PORNIRE
      ========================================================= */
-  seedFuelTotals();
+  db.seedDone = true;
   save();
   render();
   initSync();
