@@ -400,6 +400,32 @@
     .btn-del:hover { background: var(--danger); border-color: var(--danger); color: #fff; }
     td.cell-del { text-align: right; width: 1%; }
 
+    /* Raport săptămânal */
+    .weeknav { display: flex; flex-wrap: wrap; gap: 6px; }
+    .weektable td, .weektable th { white-space: nowrap; }
+    .weektable td.num, .weektable th.num { text-align: right; }
+    .weektable tr.off td { color: var(--muted); }
+    .weektable tr.best td { background: var(--accent-soft); }
+    .weektable tfoot td { font-weight: 800; border-top: 2px solid var(--line); background: var(--panel2); }
+    .pos { color: #1f9d55; }
+    .neg { color: var(--danger); }
+    .weekbanner {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      margin-bottom: 13px; padding: 14px 18px;
+      background: var(--accent-soft); color: var(--accent-text); border: 1px solid var(--line);
+    }
+    .weekbanner b { color: var(--text); }
+    .weekmini { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 12px; }
+    .weekmini div { background: var(--panel2); border-radius: 12px; padding: 10px 12px; }
+    .weekmini small { display: block; color: var(--muted); font-size: 12px; }
+    .weekmini strong { font-size: 18px; letter-spacing: -.4px; }
+    .morelist { display: grid; gap: 8px; }
+    .morelist button {
+      display: flex; align-items: center; width: 100%; text-align: left;
+      padding: 14px; border: 0; border-radius: 14px;
+      background: var(--panel); color: var(--text); font-weight: 650; box-shadow: var(--shadow);
+    }
+
     /* =========================================================
        9. ECRAN AUTENTIFICARE
        ========================================================= */
@@ -478,6 +504,7 @@
       .mobilebar { padding-left: 4px; padding-right: 4px; min-height: 64px; }
       .mobilebar button { flex: 1; min-width: 0; padding: 6px 2px; font-size: 10px; min-height: 48px; }
       .mobilebar span { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .weekmini { grid-template-columns: repeat(2, 1fr); }
     }
 
     @media (max-width: 430px) {
@@ -799,6 +826,8 @@
     car: '<path d="m5 11 1.5-5h11L19 11M3 11h18v7H3z"/><path d="M6 18v2m12-2v2M6 14h.01M18 14h.01"/>',
     chart: '<path d="M4 19V5M4 19h17"/><path d="m7 15 4-4 3 2 6-7"/>',
     file: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
+    week: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M7 14h2M11 14h2M15 14h2M7 17h2M11 17h2"/>',
+    more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
     settings: '<circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.5.9l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.5-.9l-1.7.7-1.4-2.4 1.4-1.1a7 7 0 0 1 0-1.8l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.5-.9l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.5.9l1.7-.7 1.4 2.4-1.4 1.1a7 7 0 0 1 0 1.8z"/>'
   };
 
@@ -852,6 +881,179 @@
   }
 
   /* =========================================================
+     5b. RAPORT SĂPTĂMÂNAL (calculator pe zi și pe oră)
+     ========================================================= */
+  function mondayOf(dateStr) {
+    const d = parseDate(dateStr);
+    return addDays(dateStr, -((d.getDay() + 6) % 7));
+  }
+  let weekStart = mondayOf(today());
+
+  function dayName(dateStr) {
+    const n = parseDate(dateStr).toLocaleDateString('ro-RO', { weekday: 'long' });
+    return n.charAt(0).toUpperCase() + n.slice(1);
+  }
+  const shortDate = d => parseDate(d).toLocaleDateString('ro-RO', { day: 'numeric', month: 'short' });
+  const perUnit = (a, b) => (b > 0 ? a / b : null);
+  const moneyOrDash = v => (v === null ? '—' : money(v));
+
+  // Calculează raportul unei săptămâni (luni–duminică).
+  // Combustibilul nu se consumă în ziua alimentării, așa că îl împart pe zilele lucrate după km (sau ore).
+  function weekReport(start) {
+    const end = addDays(start, 6);
+    const now = today();
+    const until = minDate(end, now); // săptămâna în curs: calculăm doar până azi
+    const s = summary(start, until);
+    const per = Array.from({ length: 7 }, (_, i) => {
+      const date = addDays(start, i);
+      const future = date > now;
+      const entries = s.days.filter(d => d.date === date);
+      return {
+        date,
+        future,
+        worked: entries.length > 0,
+        revenue: total(entries, 'gross'),
+        fleet: total(entries, 'fleetFee'),
+        hours: total(entries, 'hours'),
+        km: total(entries, 'km'),
+        bonus: total(entries, 'bonus'),
+        tips: total(entries, 'tips'),
+        other: total(s.expenses.filter(x => x.date === date), 'amount'),
+        fixed: future ? 0 : round2(rentBetween(date, date) + weeklyChargesBetween(date, date))
+      };
+    });
+
+    const workedDays = per.filter(p => p.worked);
+    const totalKm = total(per, 'km');
+    const totalHours = total(per, 'hours');
+    per.forEach(p => {
+      let share = 0;
+      if (totalKm > 0) share = p.km / totalKm;
+      else if (totalHours > 0) share = p.hours / totalHours;
+      else if (workedDays.length) share = p.worked ? 1 / workedDays.length : 0;
+      p.fuel = round2(s.fuelCost * share);
+      p.profit = round2(p.revenue - p.fleet - p.fuel - p.other - p.fixed);
+      p.revPerHour = perUnit(p.revenue, p.hours);
+      p.profitPerHour = perUnit(p.profit, p.hours);
+    });
+
+    const best = workedDays.length ? workedDays.reduce((a, b) => (b.profit > a.profit ? b : a)) : null;
+    return {
+      start, end, until, per, s, best,
+      inProgress: until < end,
+      workedCount: workedDays.length,
+      fuelUnallocated: workedDays.length === 0 && s.fuelCost > 0,
+      revPerHour: perUnit(s.revenue, s.hours),
+      profitPerHour: perUnit(s.profit, s.hours),
+      profitPerDay: perUnit(s.profit, workedDays.length),
+      revPerKm: perUnit(s.revenue, s.km)
+    };
+  }
+
+  function weekLabel(r) { return `${shortDate(r.start)} – ${shortDate(r.end)} ${parseDate(r.end).getFullYear()}`; }
+
+  function weekTable(r) {
+    const cls = v => (v > 0 ? 'pos' : v < 0 ? 'neg' : '');
+    const rows = r.per.map(p => `
+      <tr class="${!p.worked ? 'off' : ''}${r.best && r.best.date === p.date && r.workedCount > 1 ? ' best' : ''}">
+        <td><b>${dayName(p.date)}</b> <span class="muted small">${shortDate(p.date)}</span></td>
+        <td class="num">${p.worked ? money(p.revenue) : p.future ? 'urmează' : 'liber'}</td>
+        <td class="num">${p.hours ? p.hours.toFixed(1) + ' h' : '—'}</td>
+        <td class="num">${p.km ? p.km.toLocaleString('ro-RO') : '—'}</td>
+        <td class="num"><b>${moneyOrDash(p.revPerHour)}</b></td>
+        <td class="num">${money(p.fleet)}</td>
+        <td class="num">${money(p.fuel)}</td>
+        <td class="num">${money(p.other)}</td>
+        <td class="num">${money(p.fixed)}</td>
+        <td class="num ${cls(p.profit)}"><b>${money(p.profit)}</b></td>
+        <td class="num ${cls(p.profitPerHour || 0)}">${moneyOrDash(p.profitPerHour)}</td>
+      </tr>`).join('');
+    const t = r.s;
+    const fixedTotal = round2(total(r.per, 'fixed'));
+    return `<div class="tablewrap"><table class="weektable">
+      <thead><tr>
+        <th>Ziua</th><th class="num">Venit net</th><th class="num">Ore</th><th class="num">Km</th><th class="num">Lei/oră</th>
+        <th class="num">Comision flotă</th><th class="num">Combustibil*</th><th class="num">Alte chelt.</th>
+        <th class="num">Chirie + taxe</th><th class="num">Profit zi</th><th class="num">Profit/oră</th>
+      </tr></thead>
+      <tbody>${rows}</tbody>
+      <tfoot><tr>
+        <td>${r.inProgress ? 'Total până azi' : 'Total săptămână'}</td><td class="num">${money(t.revenue)}</td><td class="num">${t.hours.toFixed(1)} h</td>
+        <td class="num">${t.km.toLocaleString('ro-RO')}</td><td class="num">${moneyOrDash(r.revPerHour)}</td>
+        <td class="num">${money(t.fleet)}</td><td class="num">${money(t.fuelCost)}</td><td class="num">${money(t.other)}</td>
+        <td class="num">${money(fixedTotal)}</td><td class="num ${cls(t.profit)}">${money(t.profit)}</td>
+        <td class="num">${moneyOrDash(r.profitPerHour)}</td>
+      </tr></tfoot>
+    </table></div>`;
+  }
+
+  function weekCards(r) {
+    return `<div class="grid">
+      ${card(r.inProgress ? 'Profit net până azi' : 'Profit net săptămână', money(r.s.profit), 'După toate costurile', r.s.profit >= 0 ? 'green' : 'red')}
+      ${card('Câștig pe oră', moneyOrDash(r.revPerHour), 'Venit net Bolt / ore lucrate')}
+      ${card('Profit pe oră', moneyOrDash(r.profitPerHour), 'Ce îți rămâne curat pe oră', (r.profitPerHour || 0) >= 0 ? 'green' : 'red')}
+      ${card('Profit mediu pe zi', moneyOrDash(r.profitPerDay), r.workedCount + ' ' + (r.workedCount === 1 ? 'zi lucrată' : 'zile lucrate'))}
+      ${card('Venit net Bolt', money(r.s.revenue), (r.s.hours ? r.s.hours.toFixed(1) + ' ore' : 'fără ore') + ' · ' + r.s.km.toLocaleString('ro-RO') + ' km')}
+      ${card('Lei pe km', moneyOrDash(r.revPerKm), 'Venit net / km parcurși')}
+      ${card('Costuri totale', money(r.s.costs), 'Flotă, combustibil, chirie, taxe, altele')}
+      ${card('Cea mai bună zi', r.best ? dayName(r.best.date) : '—', r.best ? money(r.best.profit) + ' profit' : 'Nicio zi lucrată')}
+    </div>`;
+  }
+
+  function viewWeek() {
+    const r = weekReport(weekStart);
+    const isCurrent = weekStart === mondayOf(today());
+    return `
+      ${pageHead('Raport săptămânal', `Săptămâna ${weekLabel(r)}${isCurrent ? ' · în curs' : ''}`,
+        `<div class="weeknav">
+          <button class="btn" type="button" data-action="weekShift" data-days="-7">‹ Anterioară</button>
+          ${isCurrent ? '' : '<button class="btn" type="button" data-action="weekShift" data-days="0">Săptămâna asta</button>'}
+          <button class="btn" type="button" data-action="weekShift" data-days="7">Următoarea ›</button>
+          <button class="btn primary" type="button" data-action="weekPdf">PDF</button>
+        </div>`)}
+      ${weekCards(r)}
+      <div class="card section">
+        <h3>Calcul pe fiecare zi</h3>
+        ${weekTable(r)}
+        <p class="muted small">* Combustibilul săptămânii (${money(r.s.fuelCost)}) e împărțit pe zilele lucrate după km parcurși${r.s.km ? '' : ' (sau ore, dacă nu ai trecut km)'}, nu pe ziua în care ai alimentat.
+        Chiria, cartea de muncă și contabilitatea sunt împărțite egal pe toate cele 7 zile, inclusiv zilele libere${r.inProgress ? '; zilele care urmează nu sunt încă socotite' : ''}.
+        ${r.fuelUnallocated ? '<b>Nicio zi lucrată: combustibilul apare doar în total.</b>' : ''}</p>
+      </div>
+      ${r.workedCount ? '' : '<div class="notice section">Nu ai nicio zi de activitate în această săptămână. Adaugă zilele în pagina Activitate (venit, ore și km) ca să vezi calculul.</div>'}`;
+  }
+
+  function viewMore() {
+    return `
+      ${pageHead('Mai mult', 'Toate secțiunile aplicației')}
+      <div class="morelist">
+        ${PAGES.filter(p => !p.mobile).map(p => `<button type="button" data-go="${p.id}">${icon(p.icon)}${p.title}</button>`).join('')}
+      </div>`;
+  }
+
+  function printWeek(r) {
+    const css = REPORT_CSS + `.num{text-align:right}.off td{color:#8a958d}tfoot td{font-weight:bold;background:#f3eef6}`;
+    const rows = r.per.map(p => `<tr class="${p.worked ? '' : 'off'}"><td>${dayName(p.date)} ${shortDate(p.date)}</td><td class="num">${p.worked ? money(p.revenue) : 'liber'}</td><td class="num">${p.hours ? p.hours.toFixed(1) : '—'}</td><td class="num">${p.km || '—'}</td><td class="num">${moneyOrDash(p.revPerHour)}</td><td class="num">${money(p.fleet)}</td><td class="num">${money(p.fuel)}</td><td class="num">${money(p.other)}</td><td class="num">${money(p.fixed)}</td><td class="num">${money(p.profit)}</td><td class="num">${moneyOrDash(p.profitPerHour)}</td></tr>`).join('');
+    const t = r.s;
+    const box = (k, v) => `<div class="box">${k}<b>${v}</b></div>`;
+    const html = `<!doctype html><html lang="ro"><head><meta charset="utf-8"><title>Raport săptămânal ${esc(weekLabel(r))}</title><style>${css}</style></head><body>
+      <h1>Fotea – Raport săptămânal</h1>
+      <p>${esc(weekLabel(r))} · ${esc(db.settings.fleet)} · ${esc(db.settings.car)} ${esc(db.settings.year)} · Generat la ${new Date().toLocaleString('ro-RO')}</p>
+      <div class="summary">
+        ${box('Profit net', money(t.profit))}${box('Câștig pe oră', moneyOrDash(r.revPerHour))}${box('Profit pe oră', moneyOrDash(r.profitPerHour))}
+        ${box('Venit net Bolt', money(t.revenue))}${box('Ore / zile lucrate', t.hours.toFixed(1) + ' h / ' + r.workedCount)}${box('Profit mediu pe zi', moneyOrDash(r.profitPerDay))}
+      </div>
+      <h2>Calcul pe fiecare zi</h2>
+      <table><thead><tr><th>Ziua</th><th>Venit net</th><th>Ore</th><th>Km</th><th>Lei/oră</th><th>Comision flotă</th><th>Combustibil*</th><th>Alte chelt.</th><th>Chirie + taxe</th><th>Profit zi</th><th>Profit/oră</th></tr></thead>
+      <tbody>${rows}</tbody>
+      <tfoot><tr><td>Total</td><td class="num">${money(t.revenue)}</td><td class="num">${t.hours.toFixed(1)}</td><td class="num">${t.km}</td><td class="num">${moneyOrDash(r.revPerHour)}</td><td class="num">${money(t.fleet)}</td><td class="num">${money(t.fuelCost)}</td><td class="num">${money(t.other)}</td><td class="num">${money(round2(total(r.per, 'fixed')))}</td><td class="num">${money(t.profit)}</td><td class="num">${moneyOrDash(r.profitPerHour)}</td></tr></tfoot></table>
+      <footer>* Combustibilul este împărțit pe zilele lucrate după km. Chiria și taxele sunt împărțite egal pe 7 zile. Raport orientativ, nu profit contabil sau fiscal.</footer>
+      <script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></body></html>`;
+    const w = window.open('', '_blank');
+    if (!w) { alert('Permite ferestrele pop-up pentru a genera PDF-ul.'); return; }
+    w.document.open(); w.document.write(html); w.document.close();
+  }
+
+  /* =========================================================
      6. PAGINI
      ========================================================= */
   function viewDashboard() {
@@ -880,6 +1082,8 @@
         </div>
         <div class="hero-arrow">↗</div>
       </div>
+
+      ${weekDashboard()}
 
       <div class="grid">
         ${card('Venituri', money(s.revenue), 'Total înregistrat', '', 'daily')}
@@ -910,6 +1114,36 @@
       <div class="card section">
         <div class="cardhead"><h3>Ultimele activități</h3><button class="btn ghost" type="button" data-go="daily">Vezi toate →</button></div>
         <div class="section">${recent.length ? tableDays(recent) : '<div class="empty">Istoricul este gol momentan.</div>'}</div>
+      </div>`;
+  }
+
+  // Pe dashboard: duminică seara și luni apare raportul săptămânii încheiate; mereu apare săptămâna în curs.
+  function weekDashboard() {
+    const now = new Date();
+    const thisMonday = mondayOf(today());
+    const lastMonday = addDays(thisMonday, -7);
+    let banner = '';
+    const isEndOfWeek = now.getDay() === 1 || (now.getDay() === 0 && now.getHours() >= 18);
+    if (isEndOfWeek) {
+      const reportStart = now.getDay() === 0 ? thisMonday : lastMonday;
+      const r = weekReport(reportStart);
+      if (r.workedCount) {
+        banner = `<div class="card weekbanner clickable" data-action="openWeek" data-start="${reportStart}" role="button" tabindex="0">
+          <div>📊 <b>Raportul săptămânii ${weekLabel(r)} e gata</b><br>
+          Profit ${money(r.s.profit)} · ${moneyOrDash(r.revPerHour)}/oră câștig · ${moneyOrDash(r.profitPerHour)}/oră profit</div>
+          <div>Vezi →</div></div>`;
+      }
+    }
+    const c = weekReport(thisMonday);
+    return `${banner}
+      <div class="card clickable" data-action="openWeek" data-start="${thisMonday}" role="button" tabindex="0" style="margin-bottom:13px">
+        <div class="cardhead"><h3>Săptămâna aceasta</h3><span class="muted small">${weekLabel(c)} · detalii →</span></div>
+        <div class="weekmini">
+          <div><small>Profit net</small><strong class="${c.s.profit >= 0 ? 'green' : 'red'}">${money(c.s.profit)}</strong></div>
+          <div><small>Câștig pe oră</small><strong>${moneyOrDash(c.revPerHour)}</strong></div>
+          <div><small>Profit pe oră</small><strong>${moneyOrDash(c.profitPerHour)}</strong></div>
+          <div><small>Ore · zile lucrate</small><strong>${c.s.hours.toFixed(1)} h · ${c.workedCount}</strong></div>
+        </div>
       </div>`;
   }
 
@@ -1152,15 +1386,18 @@
       </div>`;
   }
 
+  // mobile: true = apare în bara de jos de pe telefon; restul sunt în „Mai mult”.
   const PAGES = [
     { id: 'dashboard', icon: 'grid',     title: 'Dashboard',   view: viewDashboard, mobile: true },
     { id: 'daily',     icon: 'plus',     title: 'Activitate',  view: viewDaily,     mobile: true },
     { id: 'fuel',      icon: 'fuel',     title: 'Alimentări',  view: viewFuel,      mobile: true },
-    { id: 'expenses',  icon: 'receipt',  title: 'Cheltuieli',  view: viewExpenses,  mobile: true },
+    { id: 'week',      icon: 'week',     title: 'Săptămâna',   view: viewWeek,      mobile: true },
+    { id: 'expenses',  icon: 'receipt',  title: 'Cheltuieli',  view: viewExpenses },
     { id: 'car',       icon: 'car',      title: 'Mașina mea',  view: viewCar },
-    { id: 'reports',   icon: 'chart',    title: 'Rapoarte',    view: viewReports,   mobile: true },
+    { id: 'reports',   icon: 'chart',    title: 'Rapoarte',    view: viewReports },
     { id: 'docs',      icon: 'file',     title: 'Documente',   view: viewDocs },
-    { id: 'settings',  icon: 'settings', title: 'Setări',      view: viewSettings }
+    { id: 'settings',  icon: 'settings', title: 'Setări',      view: viewSettings },
+    { id: 'more',      icon: 'more',     title: 'Mai mult',    view: viewMore,      mobile: true, mobileOnly: true }
   ];
 
   /* =========================================================
@@ -1169,8 +1406,10 @@
   function renderNav() {
     const btn = (p, mobile) =>
       `<button type="button" data-go="${p.id}" class="${currentPage === p.id ? 'active' : ''}">${icon(p.icon)}${mobile ? `<span>${p.title}</span>` : p.title}</button>`;
-    document.getElementById('sideNav').innerHTML = PAGES.map(p => btn(p, false)).join('');
-    document.getElementById('mobileNav').innerHTML = PAGES.filter(p => p.mobile).map(p => btn(p, true)).join('');
+    document.getElementById('sideNav').innerHTML = PAGES.filter(p => !p.mobileOnly).map(p => btn(p, false)).join('');
+    const inMore = !PAGES.some(p => p.mobile && p.id === currentPage);
+    document.getElementById('mobileNav').innerHTML = PAGES.filter(p => p.mobile)
+      .map(p => btn(p, true).replace('class=""', p.id === 'more' && inMore ? 'class="active"' : 'class=""')).join('');
   }
 
   function render() {
@@ -1578,6 +1817,13 @@
     },
     exportCsv,
     periodReport(el) { periodReport(el.dataset.kind, el.dataset.format); },
+    weekShift(el) {
+      const days = Number(el.dataset.days);
+      weekStart = days === 0 ? mondayOf(today()) : addDays(weekStart, days);
+      render();
+    },
+    openWeek(el) { weekStart = el.dataset.start; go('week'); },
+    weekPdf() { printWeek(weekReport(weekStart)); },
     downloadDoc(el) {
       const d = db.docs[Number(el.dataset.index)];
       if (!d) return;
@@ -1632,6 +1878,10 @@
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-go][role="button"]')) {
       e.preventDefault();
       go(e.target.dataset.go);
+    }
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-action][role="button"]')) {
+      e.preventDefault();
+      ACTIONS[e.target.dataset.action]?.(e.target);
     }
     if (e.key === 'Escape') closeExportMenu();
   });
