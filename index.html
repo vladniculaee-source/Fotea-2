@@ -383,6 +383,22 @@
       border: 1px solid var(--line);
       border-radius: 12px;
     }
+    .doc-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+
+    /* Buton ștergere pe rânduri */
+    .btn-del {
+      min-height: 32px;
+      padding: 4px 10px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: transparent;
+      color: var(--danger);
+      font-size: 12px;
+      font-weight: 650;
+      white-space: nowrap;
+    }
+    .btn-del:hover { background: var(--danger); border-color: var(--danger); color: #fff; }
+    td.cell-del { text-align: right; width: 1%; }
 
     /* =========================================================
        9. ECRAN AUTENTIFICARE
@@ -582,6 +598,7 @@
   /* =========================================================
      2. UTILITARE
      ========================================================= */
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   const pad = n => String(n).padStart(2, '0');
   const num = n => Number(n) || 0;
   const round2 = n => Math.round((n + Number.EPSILON) * 100) / 100;
@@ -634,7 +651,10 @@
   function normalize(raw) {
     const src = raw && typeof raw === 'object' ? raw : {};
     const out = { ...emptyState(), ...src, settings: { ...DEFAULT_SETTINGS, ...(src.settings || {}) } };
-    LIST_KEYS.forEach(k => { if (!Array.isArray(out[k])) out[k] = []; });
+    LIST_KEYS.forEach(k => {
+      if (!Array.isArray(out[k])) out[k] = [];
+      out[k].forEach(x => { if (x && !x.id) x.id = uid(); }); // id unic pentru ștergere
+    });
     delete out.settlements; // deconturile se introduc manual în activitatea zilnică
     if (out.theme !== 'dark') out.theme = 'light';
     return out;
@@ -645,13 +665,16 @@
     catch { return normalize(null); }
   }
 
-  // Alimentările cumulate declarate până la 14.12.2026 – se adaugă o singură dată.
+  // Alimentările cumulate declarate până la 14.12.2026 – se adaugă o singură dată
+  // (dacă le ștergi, nu mai apar la loc).
   function seedFuelTotals() {
+    if (db.seedDone) return;
+    db.seedDone = true;
     if (db.fuel.some(x => x.source === SEED_SOURCE)) return;
     db.fuel.push(
-      { date: '2026-12-14', type: 'GPL', liters: 252.63, price: 4.75, cost: 1200, odo: 0,
+      { id: uid(), date: '2026-12-14', type: 'GPL', liters: 252.63, price: 4.75, cost: 1200, odo: 0,
         notes: 'Total alimentări declarate până la 14.12.2026; volum calculat din 1.200 lei / 4,75 lei/L.', source: SEED_SOURCE },
-      { date: '2026-12-14', type: 'Benzină', liters: 5.57, price: 8.98, cost: 50, odo: 0,
+      { id: uid(), date: '2026-12-14', type: 'Benzină', liters: 5.57, price: 8.98, cost: 50, odo: 0,
         notes: 'Total alimentări declarate până la 14.12.2026; volum calculat din 50 lei / 8,98 lei/L.', source: SEED_SOURCE }
     );
   }
@@ -782,11 +805,18 @@
     </div>`;
   }
 
-  function table(headers, rows, emptyText) {
+  function deleteButton(list, id) {
+    return `<button class="btn-del" type="button" data-action="deleteItem" data-list="${list}" data-id="${esc(id)}" title="Șterge înregistrarea">✕ Șterge</button>`;
+  }
+
+  // del = { list: 'days', items: [...] } → adaugă butonul „Șterge” pe fiecare rând
+  function table(headers, rows, emptyText, del = null) {
     if (!rows.length) return `<div class="empty">${emptyText}</div>`;
     return `<div class="tablewrap"><table>
-      <thead><tr>${headers.map(h => `<th>${h}</th>`).join('')}</tr></thead>
-      <tbody>${rows.map(r => `<tr>${r.map(v => `<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody>
+      <thead><tr>${headers.map(h => `<th>${h}</th>`).join('')}${del ? '<th></th>' : ''}</tr></thead>
+      <tbody>${rows.map((r, i) => `<tr>${r.map(v => `<td>${esc(v)}</td>`).join('')}${
+        del ? `<td class="cell-del">${deleteButton(del.list, del.items[i].id)}</td>` : ''
+      }</tr>`).join('')}</tbody>
     </table></div>`;
   }
 
@@ -794,7 +824,8 @@
     return table(
       ['Data', 'Venit net Bolt', 'Comision flotă', 'Ore', 'Km', 'Observații'],
       rows.map(d => [d.date, money(d.gross), money(d.fleetFee), dash(d.hours), dash(d.km), d.notes || '—']),
-      'Nicio zi înregistrată.'
+      'Nicio zi înregistrată.',
+      { list: 'days', items: rows }
     );
   }
 
@@ -885,7 +916,8 @@
   }
 
   function viewFuel() {
-    const rows = byDateDesc(db.fuel).map(x => [x.date, x.type, x.liters, x.price, money(x.cost), dash(x.odo)]);
+    const items = byDateDesc(db.fuel);
+    const rows = items.map(x => [x.date, x.type, x.liters, x.price, money(x.cost), dash(x.odo)]);
     return `
       ${pageHead('Alimentări', 'Evidență separată GPL și benzină')}
       <div class="card">
@@ -910,12 +942,13 @@
       </div>
       <div class="card section">
         <h3>Istoric alimentări</h3>
-        ${table(['Data', 'Tip', 'Litri', 'Preț/L', 'Total', 'Km bord'], rows, 'Nicio alimentare înregistrată.')}
+        ${table(['Data', 'Tip', 'Litri', 'Preț/L', 'Total', 'Km bord'], rows, 'Nicio alimentare înregistrată.', { list: 'fuel', items })}
       </div>`;
   }
 
   function viewExpenses() {
-    const rows = byDateDesc(db.expenses).map(x => [x.date, x.category, x.description || '—', money(x.amount)]);
+    const items = byDateDesc(db.expenses);
+    const rows = items.map(x => [x.date, x.category, x.description || '—', money(x.amount)]);
     return `
       ${pageHead('Cheltuieli', 'Costuri care nu sunt deja incluse în chirie')}
       <div class="card">
@@ -936,13 +969,14 @@
       </div>
       <div class="card section">
         <h3>Istoric cheltuieli</h3>
-        ${table(['Data', 'Categorie', 'Descriere', 'Sumă'], rows, 'Nicio cheltuială înregistrată.')}
+        ${table(['Data', 'Categorie', 'Descriere', 'Sumă'], rows, 'Nicio cheltuială înregistrată.', { list: 'expenses', items })}
       </div>`;
   }
 
   function viewCar() {
     const last = db.odometer[db.odometer.length - 1];
-    const rows = [...db.odometer].reverse().map(x => [x.date, num(x.value).toLocaleString('ro-RO'), dash(x.km), x.notes || '—']);
+    const items = [...db.odometer].reverse();
+    const rows = items.map(x => [x.date, num(x.value).toLocaleString('ro-RO'), dash(x.km), x.notes || '—']);
     return `
       ${pageHead('Mașina mea', 'Date tehnice și kilometraj')}
       <div class="grid">
@@ -965,7 +999,7 @@
       </div>
       <div class="card section">
         <h3>Istoric kilometraj</h3>
-        ${table(['Data', 'Km bord', 'Km de la citirea anterioară', 'Observații'], rows, 'Încă nu există citiri. Prima citire stabilește punctul de pornire.')}
+        ${table(['Data', 'Km bord', 'Km de la citirea anterioară', 'Observații'], rows, 'Încă nu există citiri. Prima citire stabilește punctul de pornire.', { list: 'odometer', items })}
       </div>`;
   }
 
@@ -1010,7 +1044,10 @@
       ? db.docs.map((d, i) => `
           <div class="doc">
             <div><b>${esc(d.name)}</b><div class="muted small">${esc(d.type)} · ${esc(d.date)} · ${esc(d.size)}</div></div>
-            <button class="btn" type="button" data-action="downloadDoc" data-index="${i}">Descarcă</button>
+            <div class="doc-actions">
+              <button class="btn" type="button" data-action="downloadDoc" data-index="${i}">Descarcă</button>
+              ${deleteButton('docs', d.id)}
+            </div>
           </div>`).join('')
       : '<div class="empty">Nu ai încă documente încărcate.</div>';
 
@@ -1142,6 +1179,7 @@
     dayForm(form, x) {
       const gross = num(x.gross);
       db.days.push({
+        id: uid(),
         date: x.date,
         gross,
         boltFee: 0,
@@ -1158,7 +1196,7 @@
     fuelForm(form, x) {
       const liters = num(x.liters), price = num(x.price);
       db.fuel.push({
-        date: x.date, type: x.type, liters, price,
+        id: uid(), date: x.date, type: x.type, liters, price,
         cost: num(x.cost) || round2(liters * price),
         odo: num(x.odo), notes: x.notes
       });
@@ -1166,7 +1204,7 @@
     },
 
     expenseForm(form, x) {
-      db.expenses.push({ date: x.date, category: x.category, description: x.description, amount: num(x.amount) });
+      db.expenses.push({ id: uid(), date: x.date, category: x.category, description: x.description, amount: num(x.amount) });
       commit();
     },
 
@@ -1175,7 +1213,7 @@
       const last = db.odometer[db.odometer.length - 1];
       let km = num(x.km);
       if (!km && last && value > num(last.value)) km = value - num(last.value);
-      db.odometer.push({ date: x.date, value, km, notes: x.notes });
+      db.odometer.push({ id: uid(), date: x.date, value, km, notes: x.notes });
       commit();
     },
 
@@ -1195,6 +1233,7 @@
       const reader = new FileReader();
       reader.onload = () => {
         db.docs.push({
+          id: uid(),
           type: form.elements.type.value,
           date: form.elements.date.value,
           name: file.name,
@@ -1334,7 +1373,7 @@
   function exportCsv() {
     const rows = [['Data', 'Venit net Bolt', 'Comision flota', 'Ore', 'Km', 'Note'],
       ...db.days.map(d => [d.date, d.gross, d.fleetFee, d.hours, d.km, String(d.notes || '').replace(/[;\n]/g, ' ')])];
-    const csv = '\ufeff' + rows.map(r => r.join(';')).join('\n');
+    const csv = '﻿' + rows.map(r => r.join(';')).join('\n');
     downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), 'fotea-activitate.csv');
   }
 
@@ -1374,6 +1413,7 @@
 
     if (data && data.payload) {
       db = normalize(data.payload);
+      db.seedDone = true; // datele din cont sunt cele valabile; nu mai adăugăm totalurile inițiale
       localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
     } else {
       const { error: upErr } = await sync.client.from(SYNC_TABLE).upsert(
@@ -1482,6 +1522,17 @@
       a.href = d.data;
       a.download = d.name;
       a.click();
+    },
+    deleteItem(el) {
+      const listName = el.dataset.list;
+      const list = db[listName];
+      if (!LIST_KEYS.includes(listName) || !Array.isArray(list)) return;
+      const item = list.find(x => x.id === el.dataset.id);
+      if (!item) return;
+      const what = item.name ? `documentul „${item.name}”` : `înregistrarea din ${item.date || 'această zi'}`;
+      if (!confirm(`Sigur ștergi ${what}? Nu se poate anula.`)) return;
+      db[listName] = list.filter(x => x.id !== item.id);
+      commit();
     },
     signOut() { sync.client?.auth.signOut(); },
     syncNow() { pushRemote(); },
