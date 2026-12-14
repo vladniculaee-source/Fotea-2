@@ -113,13 +113,11 @@
       width: 44px;
       height: 44px;
       border-radius: 14px;
-      background: var(--brand);
-      color: #fff;
-      display: grid;
-      place-items: center;
-      box-shadow: 0 5px 12px rgba(91, 43, 112, .15);
+      overflow: hidden;
+      flex: none;
+      box-shadow: 0 5px 12px rgba(91, 43, 112, .2);
     }
-    .logo span { font-size: 27px; font-weight: 900; }
+    .logo img { display: block; width: 100%; height: 100%; }
 
     .brand h1 { margin: 0; font-size: 21px; font-weight: 850; letter-spacing: -.7px; }
     .brand small { color: var(--muted); font-size: 12px; }
@@ -203,6 +201,7 @@
     .btn:disabled { opacity: .6; cursor: default; }
 
     .exportwrap { position: relative; }
+    .exp-ico { display: none; }
 
     .exportmenu {
       position: absolute;
@@ -383,6 +382,18 @@
       border: 1px solid var(--line);
       border-radius: 12px;
     }
+    /* Profil */
+    .avatar {
+      width: 40px; height: 40px; border-radius: 50%; flex: none;
+      display: grid; place-items: center; overflow: hidden;
+      background: var(--accent-soft); color: var(--accent-text);
+      font-weight: 800; font-size: 15px; border: 2px solid var(--panel); box-shadow: var(--shadow);
+      padding: 0; min-height: 0; cursor: pointer;
+    }
+    .avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .avatar.big { width: 96px; height: 96px; font-size: 34px; cursor: default; }
+    .profilebox { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; margin-bottom: 6px; }
+    .profilebox .formactions { margin-top: 8px; }
     .doc-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 
     /* Buton ștergere pe rânduri */
@@ -539,6 +550,9 @@
       .mobilebar span { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .weekmini { grid-template-columns: repeat(2, 1fr); }
       .checklist { grid-template-columns: 1fr; gap: 6px; }
+      .exp-ico { display: inline; font-weight: 800; }
+      .exp-txt { display: none; }
+      .avatar { width: 38px; height: 38px; }
       .checkitem { grid-template-columns: 26px 1fr auto; align-items: center; padding: 9px 10px; }
       .checkmark { width: 24px; height: 24px; font-size: 13px; }
       .checkitem .muted { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -551,6 +565,7 @@
     }
 
     @media (max-width: 430px) {
+      .brand small { display: none; }
       .metric strong { font-size: 21px; }
       .formgrid { grid-template-columns: 1fr; }
       .wide { grid-column: auto; }
@@ -568,7 +583,7 @@
   <!-- ===================== AUTENTIFICARE ===================== -->
   <div id="authGate">
     <div class="authcard">
-      <div class="logo"><span>F</span></div>
+      <div class="logo"><img src="icon.svg" alt="Fotea"></div>
       <h2>Fotea</h2>
       <p>Autentifică-te pentru a sincroniza datele între iPhone și laptop.</p>
       <form id="authForm">
@@ -591,7 +606,7 @@
   <div class="app">
     <header class="top">
       <div class="brand">
-        <div class="logo"><span>F</span></div>
+        <div class="logo"><img src="icon.svg" alt="Fotea"></div>
         <div>
           <h1>Fotea</h1>
           <small id="brandSub"></small>
@@ -600,8 +615,9 @@
       <div class="actions">
         <span id="syncStatus">Se conectează…</span>
         <button class="btn ghost" type="button" data-action="toggleTheme" id="themeBtn" title="Schimbă tema">🌙</button>
+        <button class="avatar hidden" type="button" id="headerAvatar" data-go="settings" title="Contul meu"></button>
         <div class="exportwrap">
-          <button class="btn" type="button" data-action="toggleExport" id="exportBtn" aria-expanded="false">Export ▾</button>
+          <button class="btn" type="button" data-action="toggleExport" id="exportBtn" aria-expanded="false" title="Export date"><span class="exp-ico">⤓</span><span class="exp-txt"> Export ▾</span></button>
           <div class="exportmenu hidden" id="exportMenu">
             <button type="button" data-action="exportPdf">📄 Export PDF</button>
             <button type="button" data-action="exportExcel">📊 Export Excel</button>
@@ -665,7 +681,8 @@
     settings: { ...DEFAULT_SETTINGS },
     days: [], fuel: [], expenses: [], docs: [], odometer: [],
     deleted: [], // id-urile șterse – ca să nu reapară de pe alt dispozitiv
-    checklist: {} // { 'AAAA-LL-ZZ': ['bonus', 'tips', ...] } – punctele marcate „N-am avut”
+    checklist: {}, // { 'AAAA-LL-ZZ': ['bonus', 'tips', ...] } – punctele marcate „N-am avut”
+    profile: { photo: '', name: '' } // poza de profil (redimensionată) și numele afișat
   });
 
   /* =========================================================
@@ -729,6 +746,7 @@
       out[k].forEach(x => { if (x && !x.id) x.id = uid(); }); // id unic pentru ștergere
     });
     if (!Array.isArray(out.deleted)) out.deleted = [];
+    if (!out.profile || typeof out.profile !== 'object') out.profile = { photo: '', name: '' };
     if (!out.checklist || typeof out.checklist !== 'object' || Array.isArray(out.checklist)) out.checklist = {};
     delete out.settlements; // deconturile se introduc manual în activitatea zilnică
     if (out.theme !== 'dark') out.theme = 'light';
@@ -768,6 +786,9 @@
     const deleted = new Set([...(remote.deleted || []), ...(local.deleted || [])]);
     const newerSettings = (local.settingsAt || 0) >= (remote.settingsAt || 0) ? local : remote;
     const out = { ...remote, ...local, settings: newerSettings.settings, settingsAt: newerSettings.settingsAt || 0, deleted: [...deleted] };
+    const newerProfile = (local.profileAt || 0) >= (remote.profileAt || 0) ? local : remote;
+    out.profile = newerProfile.profile || { photo: '', name: '' };
+    out.profileAt = newerProfile.profileAt || 0;
     out.checklist = { ...(remote.checklist || {}) };
     Object.entries(local.checklist || {}).forEach(([date, keys]) => {
       out.checklist[date] = local.checklistAt?.[date] >= (remote.checklistAt?.[date] || 0) ? keys : (remote.checklist?.[date] || keys);
@@ -1125,8 +1146,6 @@
       ${pageHead('Dashboard', `Situația activității tale · ${new Date().toLocaleDateString('ro-RO')}`,
         `<button class="btn primary" type="button" data-go="daily">＋ Adaugă activitate</button>`)}
 
-      ${viewChecklist()}
-
       <div class="card hero clickable" ${linkTo('reports', 'Vezi detaliile profitului')}>
         <div>
           <div class="hero-label">PROFIT NET ESTIMAT</div>
@@ -1167,7 +1186,9 @@
       <div class="card section">
         <div class="cardhead"><h3>Ultimele activități</h3><button class="btn ghost" type="button" data-go="daily">Vezi toate →</button></div>
         <div class="section">${recent.length ? tableDays(recent) : '<div class="empty">Istoricul este gol momentan.</div>'}</div>
-      </div>`;
+      </div>
+
+      ${viewChecklist()}`;
   }
 
   // Pe dashboard: duminică seara și luni apare raportul săptămânii încheiate; mereu apare săptămâna în curs.
@@ -1283,7 +1304,7 @@
       </div>`;
     }).join('');
 
-    return `<div class="card" style="margin-bottom:13px">
+    return `<div class="card section" id="checklist">
       <div class="checkhead">
         <h3>Checklist zilnic · ${dayLabel}</h3>
         <div class="checkdays">
@@ -1523,7 +1544,22 @@
 
       <div class="card section">
         <h3>Cont Fotea</h3>
-        <p class="muted">${sync.user ? 'Conectat ca <b>' + esc(sync.user.email) + '</b>. ' : ''}Sincronizarea automată este activă când apare „Sincronizat” în antet.</p>
+        <div class="profilebox">
+          <div class="avatar big">${avatarInner()}</div>
+          <div>
+            <b>${esc((db.profile && db.profile.name) || 'Profilul tău')}</b>
+            <div class="muted small">${sync.user ? esc(sync.user.email) : 'Neconectat'}</div>
+            <div class="formactions left">
+              <label class="btn primary">${db.profile && db.profile.photo ? 'Schimbă poza' : 'Încarcă poză'}<input type="file" id="photoFile" accept="image/*" hidden></label>
+              ${db.profile && db.profile.photo ? '<button class="btn" type="button" data-action="removePhoto">Șterge poza</button>' : ''}
+            </div>
+          </div>
+        </div>
+        <form id="profileForm" class="formgrid section">
+          <div class="field"><label>Nume afișat</label><input name="name" value="${esc((db.profile && db.profile.name) || '')}" placeholder="Ex. Vlad Niculae"></div>
+          <div class="field" style="align-content:end"><button class="btn" type="submit">Salvează numele</button></div>
+        </form>
+        <p class="muted">Sincronizarea automată este activă când apare „Sincronizat” în antet. Poza și numele apar pe toate dispozitivele tale.</p>
         <div class="formactions left">
           <button class="btn" type="button" data-action="signOut">Deconectare</button>
           <button class="btn" type="button" data-action="syncNow">Sincronizează acum</button>
@@ -1567,10 +1603,44 @@
       .map(p => btn(p, true).replace('class=""', p.id === 'more' && inMore ? 'class="active"' : 'class=""')).join('');
   }
 
+  function initials() {
+    const src = (db.profile && db.profile.name) || (sync.user && sync.user.email) || 'F';
+    const parts = String(src).split('@')[0].split(/[\s._-]+/).filter(Boolean);
+    return ((parts[0] || 'F')[0] + (parts[1] ? parts[1][0] : '')).toUpperCase();
+  }
+  function avatarInner() {
+    return db.profile && db.profile.photo
+      ? `<img src="${esc(db.profile.photo)}" alt="Poza de profil">`
+      : esc(initials());
+  }
+
+  // Micșorează poza la 256×256 (decupată pătrat, JPEG) – ~20 KB, ca să se sincronizeze rapid.
+  function resizePhoto(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const size = 256;
+        const side = Math.min(img.naturalWidth, img.naturalHeight);
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = size;
+        canvas.getContext('2d').drawImage(img,
+          (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, size, size);
+        URL.revokeObjectURL(url);
+        resolve(canvas.toDataURL('image/jpeg', 0.85));
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Nu am putut citi poza.')); };
+      img.src = url;
+    });
+  }
+
   function render() {
     document.documentElement.dataset.theme = db.theme;
     document.getElementById('themeBtn').textContent = db.theme === 'dark' ? '☀️' : '🌙';
     document.getElementById('brandSub').textContent = `${db.settings.fleet} · ${db.settings.car} ${db.settings.year}`;
+    const headerAvatar = document.getElementById('headerAvatar');
+    headerAvatar.innerHTML = avatarInner();
+    headerAvatar.classList.toggle('hidden', !sync.user && !(db.profile && db.profile.photo));
     renderNav();
     const page = PAGES.find(p => p.id === currentPage) || PAGES[0];
     document.getElementById('main').innerHTML = page.view();
@@ -1636,6 +1706,12 @@
       let km = num(x.km);
       if (!km && last && value > num(last.value)) km = value - num(last.value);
       db.odometer.push({ id: uid(), date: x.date, value, km, notes: x.notes });
+      commit();
+    },
+
+    profileForm(form, x) {
+      db.profile = { ...db.profile, name: String(x.name || '').trim().slice(0, 60) };
+      db.profileAt = Date.now();
       commit();
     },
 
@@ -1888,7 +1964,7 @@
 
     sync.ready = true;
     showGate(false);
-    render();
+    render(); // actualizează și avatarul din antet
     await pushRemote();
   }
 
@@ -1985,6 +2061,12 @@
     },
     openWeek(el) { weekStart = el.dataset.start; go('week'); },
     weekPdf() { printWeek(weekReport(weekStart)); },
+    removePhoto() {
+      if (!confirm('Ștergi poza de profil?')) return;
+      db.profile = { ...db.profile, photo: '' };
+      db.profileAt = Date.now();
+      commit();
+    },
     checkDay(el) { checklistDate = el.dataset.date; render(); },
     checkAdd(el) {
       prefill = { date: checklistDate, fuelType: el.dataset.fuel || null };
@@ -2074,6 +2156,21 @@
     const form = e.target.form;
     if (!form || form.id !== 'fuelForm' || !['liters', 'price'].includes(e.target.name)) return;
     form.elements.cost.value = (num(form.elements.liters.value) * num(form.elements.price.value)).toFixed(2);
+  });
+
+  // Poză de profil
+  document.addEventListener('change', async e => {
+    if (e.target.id !== 'photoFile') return;
+    const file = e.target.files[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) { alert('Alege o imagine (JPG, PNG, HEIC).'); return; }
+    try {
+      db.profile = { ...db.profile, photo: await resizePhoto(file) };
+      db.profileAt = Date.now();
+      commit();
+    } catch (err) {
+      alert((err && err.message) || 'Nu am putut încărca poza. Încearcă altă imagine.');
+    }
   });
 
   // Import backup

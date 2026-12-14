@@ -1,6 +1,6 @@
 // Fotea service worker – întâi rețeaua (versiunile noi apar imediat), cache doar fără semnal.
-const CACHE_NAME = 'fotea-v3-sync';
-const CORE = ['./', './index.html', './manifest.webmanifest', './icon.svg', './apple-touch-icon.png'];
+const CACHE_NAME = 'fotea-v4-logo';
+const CORE = ['./', './index.html', './manifest.webmanifest', './icon.svg', './apple-touch-icon.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(CORE)));
