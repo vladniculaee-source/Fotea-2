@@ -419,6 +419,35 @@
     .weekmini div { background: var(--panel2); border-radius: 12px; padding: 10px 12px; }
     .weekmini small { display: block; color: var(--muted); font-size: 12px; }
     .weekmini strong { font-size: 18px; letter-spacing: -.4px; }
+
+    /* Checklist zilnic */
+    .checkhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .checkhead h3 { margin: 0; }
+    .checkdays { display: flex; gap: 6px; }
+    .checkdays button { min-height: 34px; padding: 5px 12px; border-radius: 99px; border: 1px solid var(--line); background: transparent; color: var(--muted); font-weight: 650; font-size: 13px; }
+    .checkdays button.active { background: var(--brand); border-color: var(--brand); color: #fff; }
+    .checkprogress { display: flex; align-items: center; gap: 10px; margin: 12px 0 6px; font-size: 13px; color: var(--muted); }
+    .checkprogress .bar { flex: 1; height: 8px; }
+    .checkprogress .bar i { background: #1f9d55; }
+    .checkprogress.alldone { color: #1f9d55; font-weight: 700; }
+    .checklist { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+    .checkitem {
+      display: grid; grid-template-columns: 30px 1fr; gap: 4px 10px; align-items: start;
+      padding: 11px 12px; border-radius: 13px; border: 1px solid;
+    }
+    .checkitem.done { background: rgba(31, 157, 85, .09); border-color: rgba(31, 157, 85, .35); }
+    .checkitem.todo { background: rgba(198, 91, 88, .08); border-color: rgba(198, 91, 88, .4); }
+    .checkitem.skip { background: var(--panel2); border-color: var(--line); }
+    .checkmark { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 900; font-size: 14px; }
+    .done .checkmark { background: #1f9d55; }
+    .todo .checkmark { background: var(--danger); }
+    .skip .checkmark { background: var(--muted); }
+    .checkitem b { display: block; font-size: 14px; }
+    .checkitem .muted { font-size: 12px; }
+    .checkactions { grid-column: 2; display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+    .checkactions button { min-height: 32px; padding: 4px 10px; border-radius: 9px; font-size: 12px; font-weight: 650; border: 1px solid var(--line); background: var(--panel); color: var(--text); }
+    .checkactions button.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+    .checknote { margin-top: 10px; font-size: 12px; color: var(--muted); }
     .morelist { display: grid; gap: 8px; }
     .morelist button {
       display: flex; align-items: center; width: 100%; text-align: left;
@@ -456,6 +485,10 @@
     /* =========================================================
        10. RESPONSIVE (tabletă / iPhone)
        ========================================================= */
+    @media (max-width: 1100px) {
+      .checklist { grid-template-columns: repeat(2, 1fr); }
+    }
+
     @media (max-width: 850px) {
       .app { padding: 12px 12px 100px; }
       .top { margin-bottom: 15px; }
@@ -505,6 +538,16 @@
       .mobilebar button { flex: 1; min-width: 0; padding: 6px 2px; font-size: 10px; min-height: 48px; }
       .mobilebar span { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .weekmini { grid-template-columns: repeat(2, 1fr); }
+      .checklist { grid-template-columns: 1fr; gap: 6px; }
+      .checkitem { grid-template-columns: 26px 1fr auto; align-items: center; padding: 9px 10px; }
+      .checkmark { width: 24px; height: 24px; font-size: 13px; }
+      .checkitem .muted { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .checkitem > div:nth-child(2) { min-width: 0; }
+      .checkactions { grid-column: 3; margin: 0; flex-wrap: nowrap; }
+      .checkitem.done .checkactions { display: none; }
+      .actions .btn { white-space: nowrap; }
+      .brand small { display: block; max-width: 46vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .pagehead .btn { padding: 8px 12px; font-size: 13px; white-space: nowrap; }
     }
 
     @media (max-width: 430px) {
@@ -621,7 +664,8 @@
     theme: 'light',
     settings: { ...DEFAULT_SETTINGS },
     days: [], fuel: [], expenses: [], docs: [], odometer: [],
-    deleted: [] // id-urile șterse – ca să nu reapară de pe alt dispozitiv
+    deleted: [], // id-urile șterse – ca să nu reapară de pe alt dispozitiv
+    checklist: {} // { 'AAAA-LL-ZZ': ['bonus', 'tips', ...] } – punctele marcate „N-am avut”
   });
 
   /* =========================================================
@@ -685,6 +729,7 @@
       out[k].forEach(x => { if (x && !x.id) x.id = uid(); }); // id unic pentru ștergere
     });
     if (!Array.isArray(out.deleted)) out.deleted = [];
+    if (!out.checklist || typeof out.checklist !== 'object' || Array.isArray(out.checklist)) out.checklist = {};
     delete out.settlements; // deconturile se introduc manual în activitatea zilnică
     if (out.theme !== 'dark') out.theme = 'light';
     return out;
@@ -723,6 +768,12 @@
     const deleted = new Set([...(remote.deleted || []), ...(local.deleted || [])]);
     const newerSettings = (local.settingsAt || 0) >= (remote.settingsAt || 0) ? local : remote;
     const out = { ...remote, ...local, settings: newerSettings.settings, settingsAt: newerSettings.settingsAt || 0, deleted: [...deleted] };
+    out.checklist = { ...(remote.checklist || {}) };
+    Object.entries(local.checklist || {}).forEach(([date, keys]) => {
+      out.checklist[date] = local.checklistAt?.[date] >= (remote.checklistAt?.[date] || 0) ? keys : (remote.checklist?.[date] || keys);
+    });
+    out.checklistAt = { ...(remote.checklistAt || {}), ...(local.checklistAt || {}) };
+    Object.keys(out.checklistAt).forEach(d => { out.checklistAt[d] = Math.max(local.checklistAt?.[d] || 0, remote.checklistAt?.[d] || 0); });
     LIST_KEYS.forEach(k => {
       const byId = new Map();
       (remote[k] || []).forEach(x => byId.set(x.id, x));
@@ -1074,6 +1125,8 @@
       ${pageHead('Dashboard', `Situația activității tale · ${new Date().toLocaleDateString('ro-RO')}`,
         `<button class="btn primary" type="button" data-go="daily">＋ Adaugă activitate</button>`)}
 
+      ${viewChecklist()}
+
       <div class="card hero clickable" ${linkTo('reports', 'Vezi detaliile profitului')}>
         <div>
           <div class="hero-label">PROFIT NET ESTIMAT</div>
@@ -1147,13 +1200,115 @@
       </div>`;
   }
 
+  /* ---------- Checklist zilnic ---------- */
+  // După miezul nopții (până la 06:00) checklist-ul arată tot ziua de ieri – completezi de obicei seara târziu.
+  const defaultChecklistDate = () => (new Date().getHours() < 6 ? addDays(today(), -1) : today());
+  let checklistDate = defaultChecklistDate();
+  let prefill = null; // { date, fuelType } – completează formularele când vii din checklist
+
+  const CHECK_ITEMS = [
+    { key: 'sales',    label: 'Vânzări Bolt',      hint: 'venitul zilei după comisionul Bolt', page: 'daily',    optional: false },
+    { key: 'bonus',    label: 'Bonusuri',          hint: 'bonusurile primite de la Bolt',      page: 'daily',    optional: true },
+    { key: 'tips',     label: 'Bacșișuri',         hint: 'dacă ai primit',                     page: 'daily',    optional: true },
+    { key: 'hours',    label: 'Ore lucrate',       hint: 'câte ore ai fost online',            page: 'daily',    optional: false },
+    { key: 'odo',      label: 'Kilometri bord',    hint: 'valoarea actuală din bord',          page: 'car',      optional: false },
+    { key: 'petrol',   label: 'Benzină',           hint: 'litri și suma plătită',              page: 'fuel',     optional: true, fuel: 'Benzină' },
+    { key: 'gpl',      label: 'GPL',               hint: 'litri și suma plătită',              page: 'fuel',     optional: true, fuel: 'GPL' },
+    { key: 'expenses', label: 'Alte cheltuieli',   hint: 'spălătorie, parcare, reparații',     page: 'expenses', optional: true },
+    { key: 'notes',    label: 'Observații',        hint: 'ceva neobișnuit în ziua respectivă', page: 'daily',    optional: true }
+  ];
+
+  // Ce s-a completat într-o zi: întoarce textul de afișat (ex. „350 lei”) sau null dacă lipsește.
+  function checkValue(key, date) {
+    const days = db.days.filter(d => d.date === date);
+    const fuelOf = type => db.fuel.filter(x => x.date === date && x.type === type);
+    const fuelText = list => `${total(list, 'liters').toFixed(2)} L · ${money(total(list, 'cost'))}`;
+    switch (key) {
+      case 'sales':    return days.some(d => num(d.gross) > 0) ? money(total(days, 'gross')) : null;
+      case 'bonus':    return total(days, 'bonus') > 0 ? money(total(days, 'bonus')) : null;
+      case 'tips':     return total(days, 'tips') > 0 ? money(total(days, 'tips')) : null;
+      case 'hours':    return total(days, 'hours') > 0 ? total(days, 'hours').toFixed(1) + ' h' : null;
+      case 'odo': {
+        const r = db.odometer.filter(x => x.date === date && !String(x.id).startsWith('odo-start')).slice(-1)[0]; // citirea de pornire nu contează
+        return r ? num(r.value).toLocaleString('ro-RO') + ' km' : null;
+      }
+      case 'petrol':   return fuelOf('Benzină').length ? fuelText(fuelOf('Benzină')) : null;
+      case 'gpl':      return fuelOf('GPL').length ? fuelText(fuelOf('GPL')) : null;
+      case 'expenses': {
+        const ex = db.expenses.filter(x => x.date === date);
+        return ex.length ? money(total(ex, 'amount')) : null;
+      }
+      case 'notes': {
+        const n = days.map(d => String(d.notes || '').trim()).filter(Boolean);
+        return n.length ? '„' + n.join('; ').slice(0, 40) + (n.join('; ').length > 40 ? '…' : '') + '”' : null;
+      }
+    }
+    return null;
+  }
+
+  function checklistState(date) {
+    const skipped = new Set(db.checklist[date] || []);
+    const items = CHECK_ITEMS.map(it => {
+      const value = checkValue(it.key, date);
+      const status = value ? 'done' : (it.optional && skipped.has(it.key) ? 'skip' : 'todo');
+      return { ...it, value, status };
+    });
+    const ok = items.filter(i => i.status !== 'todo').length;
+    return { items, ok, total: items.length };
+  }
+
+  function viewChecklist() {
+    const date = checklistDate;
+    const { items, ok, total: count } = checklistState(date);
+    const t = today(), y = addDays(t, -1);
+    const dayLabel = date === t ? 'azi' : date === y ? 'ieri' : longDate(date);
+    const allDone = ok === count;
+    const rows = items.map(it => {
+      const mark = it.status === 'done' ? '✓' : it.status === 'skip' ? '–' : '✕';
+      const sub = it.status === 'done' ? esc(it.value) : it.status === 'skip' ? 'N-am avut' : 'Lipsește · ' + it.hint;
+      const fuelAttr = it.fuel ? ` data-fuel="${it.fuel}"` : '';
+      let actions = '';
+      if (it.status === 'todo') {
+        actions = `<button type="button" class="primary" data-action="checkAdd" data-page="${it.page}"${fuelAttr}>Adaugă</button>`
+          + (it.optional ? `<button type="button" data-action="checkSkip" data-key="${it.key}">N-am avut</button>` : '');
+      } else if (it.status === 'skip') {
+        actions = `<button type="button" data-action="checkSkip" data-key="${it.key}">Anulează</button>`;
+      } else {
+        actions = `<button type="button" data-action="checkAdd" data-page="${it.page}"${fuelAttr}>Vezi / adaugă</button>`;
+      }
+      return `<div class="checkitem ${it.status}">
+        <span class="checkmark">${mark}</span>
+        <div><b>${it.label}</b><span class="muted">${sub}</span></div>
+        <div class="checkactions">${actions}</div>
+      </div>`;
+    }).join('');
+
+    return `<div class="card" style="margin-bottom:13px">
+      <div class="checkhead">
+        <h3>Checklist zilnic · ${dayLabel}</h3>
+        <div class="checkdays">
+          <button type="button" data-action="checkDay" data-date="${y}" class="${date === y ? 'active' : ''}">Ieri</button>
+          <button type="button" data-action="checkDay" data-date="${t}" class="${date === t ? 'active' : ''}">Azi</button>
+        </div>
+      </div>
+      <div class="checkprogress${allDone ? ' alldone' : ''}">
+        <span>${allDone ? '✓ Ziua e completă' : `${ok} din ${count} completate`}</span>
+        <div class="bar"><i style="width:${Math.round(ok / count * 100)}%"></i></div>
+      </div>
+      <div class="checklist">${rows}</div>
+      <div class="checknote">Nu introduci manual chiria, cartea de muncă, contabilitatea și comisionul flotei de ${esc(db.settings.fleetRate)}% – se calculează automat.</div>
+    </div>`;
+  }
+
+  const formDate = () => (prefill && prefill.date) || today();
+
   function viewDaily() {
     return `
       ${pageHead('Activitate zilnică', 'Introdu venitul net după comisionul Bolt și activitatea mașinii')}
       <div class="card">
         <form id="dayForm">
           <div class="formgrid">
-            <div class="field"><label>Data</label><input type="date" name="date" value="${today()}" required></div>
+            <div class="field"><label>Data</label><input type="date" name="date" value="${formDate()}" required></div>
             <div class="field"><label>Venit net după comisionul Bolt (lei)</label><input type="number" step="0.01" min="0" name="gross" placeholder="0,00" required></div>
             <div class="field"><label>Ore lucrate</label><input type="number" step="0.25" min="0" name="hours" placeholder="Ex. 8"></div>
             <div class="field"><label>Kilometri parcurși în ziua respectivă</label><input type="number" min="0" name="km" placeholder="Ex. 140"></div>
@@ -1179,8 +1334,8 @@
       <div class="card">
         <form id="fuelForm">
           <div class="formgrid">
-            <div class="field"><label>Data</label><input type="date" name="date" value="${today()}" required></div>
-            <div class="field"><label>Combustibil</label><select name="type"><option>GPL</option><option>Benzină</option></select></div>
+            <div class="field"><label>Data</label><input type="date" name="date" value="${formDate()}" required></div>
+            <div class="field"><label>Combustibil</label><select name="type"><option${prefill && prefill.fuelType === 'Benzină' ? '' : ' selected'}>GPL</option><option${prefill && prefill.fuelType === 'Benzină' ? ' selected' : ''}>Benzină</option></select></div>
             <div class="field"><label>Litri</label><input type="number" name="liters" step="0.01" min="0" required placeholder="Ex. 32"></div>
             <div class="field"><label>Preț / litru (lei)</label><input type="number" name="price" step="0.001" min="0" required placeholder="Ex. 3.75"></div>
             <div class="field"><label>Total plătit (lei)</label><input type="number" name="cost" step="0.01" min="0" placeholder="Se calculează automat"></div>
@@ -1210,7 +1365,7 @@
       <div class="card">
         <form id="expenseForm">
           <div class="formgrid">
-            <div class="field"><label>Data</label><input type="date" name="date" value="${today()}" required></div>
+            <div class="field"><label>Data</label><input type="date" name="date" value="${formDate()}" required></div>
             <div class="field"><label>Categorie</label>
               <select name="category">
                 <option>Spălătorie</option><option>Parcare</option><option>Consumabile</option>
@@ -1245,7 +1400,7 @@
         <h3>Citire kilometraj de seară</h3>
         <form id="odoForm">
           <div class="formgrid">
-            <div class="field"><label>Data</label><input name="date" type="date" value="${today()}" required></div>
+            <div class="field"><label>Data</label><input name="date" type="date" value="${formDate()}" required></div>
             <div class="field"><label>Kilometraj bord în această seară (km)</label><input name="value" type="number" min="118499" required placeholder="Ex. 118650"></div>
             <div class="field"><label>Km parcurși de la ultima citire</label><input name="km" type="number" min="0" placeholder="Gol = se calculează automat"></div>
             <div class="field"><label>Observații</label><input name="notes" placeholder="Ex. început evidență"></div>
@@ -1431,7 +1586,13 @@
   /* =========================================================
      8. FORMULARE
      ========================================================= */
+  let submittingForm = false;
   function commit() {
+    if (prefill && prefill.date && submittingForm && currentPage !== 'dashboard') {
+      // salvare dintr-un formular deschis din checklist → înapoi la checklist
+      prefill = null;
+      currentPage = 'dashboard';
+    }
     if (!save()) alert('Nu am putut salva datele local (spațiu insuficient?).');
     render();
   }
@@ -1824,6 +1985,19 @@
     },
     openWeek(el) { weekStart = el.dataset.start; go('week'); },
     weekPdf() { printWeek(weekReport(weekStart)); },
+    checkDay(el) { checklistDate = el.dataset.date; render(); },
+    checkAdd(el) {
+      prefill = { date: checklistDate, fuelType: el.dataset.fuel || null };
+      go(el.dataset.page);
+    },
+    checkSkip(el) {
+      const key = el.dataset.key;
+      const list = new Set(db.checklist[checklistDate] || []);
+      list.has(key) ? list.delete(key) : list.add(key);
+      db.checklist[checklistDate] = [...list];
+      db.checklistAt = { ...(db.checklistAt || {}), [checklistDate]: Date.now() };
+      commit();
+    },
     downloadDoc(el) {
       const d = db.docs[Number(el.dataset.index)];
       if (!d) return;
@@ -1865,7 +2039,7 @@
      ========================================================= */
   document.addEventListener('click', e => {
     const goEl = e.target.closest('[data-go]');
-    if (goEl) { go(goEl.dataset.go); return; }
+    if (goEl) { prefill = null; go(goEl.dataset.go); return; }
 
     const actEl = e.target.closest('[data-action]');
     if (actEl) { ACTIONS[actEl.dataset.action]?.(actEl); return; }
@@ -1890,7 +2064,9 @@
     const handler = FORMS[e.target.id];
     if (!handler) return;
     e.preventDefault();
-    handler(e.target, Object.fromEntries(new FormData(e.target)));
+    submittingForm = true;
+    try { handler(e.target, Object.fromEntries(new FormData(e.target))); }
+    finally { submittingForm = false; }
   });
 
   // Calcul automat total alimentare
