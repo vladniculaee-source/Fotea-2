@@ -1,0 +1,1564 @@
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f6f3f7">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Fotea">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <title>Fotea</title>
+
+  <style>
+    /* =========================================================
+       1. TEMĂ (variabile)
+       ========================================================= */
+    :root {
+      --brand: #5b2b70;
+      --brand-dark: #48215d;
+      --bg: #f6f3f7;
+      --panel: #ffffff;
+      --panel2: #f0eaf3;
+      --text: #26352d;
+      --muted: #748178;
+      --line: #e6dfea;
+      --accent: #5b2b70;
+      --accent-soft: #eee5f2;
+      --accent-text: #654078;
+      --hover: #f3eaf7;
+      --input: #fbfcfb;
+      --danger: #c65b58;
+      --shadow: 0 5px 18px rgba(35, 55, 42, .06);
+      --shadow-lg: 0 12px 32px rgba(24, 51, 33, .13);
+    }
+
+    [data-theme="dark"] {
+      --bg: #131016;
+      --panel: #1d1821;
+      --panel2: #272030;
+      --text: #f1ecf4;
+      --muted: #a69cae;
+      --line: #342b3b;
+      --accent: #c7a0dc;
+      --accent-soft: #3a2647;
+      --accent-text: #dcc3ea;
+      --hover: #2c2333;
+      --input: #17131a;
+      --danger: #ff8c8c;
+      --shadow: 0 10px 30px rgba(0, 0, 0, .35);
+      --shadow-lg: 0 12px 32px rgba(0, 0, 0, .5);
+    }
+
+    /* =========================================================
+       2. BAZĂ
+       ========================================================= */
+    * { box-sizing: border-box; }
+
+    html {
+      min-height: 100%;
+      -webkit-text-size-adjust: 100%;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      background: var(--bg);
+      color: var(--text);
+      font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+      letter-spacing: -.01em;
+      overscroll-behavior-y: contain;
+    }
+
+    button, input, select, textarea { font: inherit; }
+
+    button {
+      cursor: pointer;
+      min-height: 42px;
+      touch-action: manipulation;
+      -webkit-appearance: none;
+    }
+
+    .hidden { display: none !important; }
+    .muted { color: var(--muted); }
+    .small { font-size: 12px; }
+    .green { color: var(--accent); }
+    .danger, .red { color: var(--danger); }
+
+    /* =========================================================
+       3. LAYOUT
+       ========================================================= */
+    .app {
+      max-width: 1320px;
+      margin: auto;
+      padding: 22px 18px 90px;
+    }
+
+    .top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 4px 2px 17px;
+      margin-bottom: 22px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .brand { display: flex; align-items: center; gap: 12px; }
+
+    .logo {
+      width: 44px;
+      height: 44px;
+      border-radius: 14px;
+      background: var(--brand);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 5px 12px rgba(91, 43, 112, .15);
+    }
+    .logo span { font-size: 27px; font-weight: 900; }
+
+    .brand h1 { margin: 0; font-size: 21px; font-weight: 850; letter-spacing: -.7px; }
+    .brand small { color: var(--muted); font-size: 12px; }
+
+    .actions { display: flex; align-items: center; gap: 8px; }
+
+    #syncStatus {
+      font-size: 11px;
+      color: var(--muted);
+      padding: 4px 8px;
+      border-radius: 8px;
+      background: var(--panel2);
+      white-space: nowrap;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 220px 1fr;
+      gap: 18px;
+    }
+
+    .side {
+      background: var(--panel);
+      border-radius: 20px;
+      padding: 13px;
+      height: max-content;
+      position: sticky;
+      top: 15px;
+      box-shadow: var(--shadow);
+    }
+
+    .content { min-width: 0; }
+
+    /* =========================================================
+       4. NAVIGARE
+       ========================================================= */
+    .nav { display: grid; gap: 4px; }
+
+    .nav button {
+      display: flex;
+      align-items: center;
+      text-align: left;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 650;
+      border-radius: 12px;
+      padding: 12px 13px;
+    }
+    .nav button:hover:not(.active) { background: var(--hover); color: var(--text); }
+    .nav button.active {
+      background: var(--brand);
+      color: #fff;
+      box-shadow: 0 5px 12px rgba(91, 43, 112, .15);
+    }
+
+    .navicon { width: 19px; height: 19px; margin-right: 11px; flex: none; }
+
+    .mobilebar { display: none; }
+
+    /* =========================================================
+       5. BUTOANE + MENIU EXPORT
+       ========================================================= */
+    .btn {
+      border: 1px solid var(--line);
+      background: var(--panel);
+      color: var(--text);
+      border-radius: 13px;
+      padding: 10px 13px;
+      font-weight: 650;
+    }
+    .btn.primary {
+      background: var(--brand);
+      border-color: var(--brand);
+      color: #fff;
+      box-shadow: 0 5px 12px rgba(91, 43, 112, .13);
+    }
+    .btn.primary:hover { background: var(--brand-dark); }
+    .btn.ghost { background: transparent; }
+    .btn.danger { color: var(--danger); }
+    .btn:disabled { opacity: .6; cursor: default; }
+
+    .exportwrap { position: relative; }
+
+    .exportmenu {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 8px);
+      z-index: 20;
+      min-width: 190px;
+      padding: 7px;
+      background: var(--panel);
+      border-radius: 12px;
+      box-shadow: var(--shadow-lg);
+    }
+    .exportmenu button {
+      display: block;
+      width: 100%;
+      text-align: left;
+      padding: 10px;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--text);
+    }
+    .exportmenu button:hover { background: var(--panel2); }
+
+    /* =========================================================
+       6. CARDURI + DASHBOARD
+       ========================================================= */
+    .pagehead {
+      display: flex;
+      justify-content: space-between;
+      align-items: end;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .pagehead h2 { margin: 0; font-size: 26px; font-weight: 850; letter-spacing: -.8px; }
+
+    .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    .two { display: grid; grid-template-columns: 1.15fr .85fr; gap: 12px; }
+    .section { margin-top: 16px; }
+
+    .card {
+      background: var(--panel);
+      border-radius: 18px;
+      padding: 18px;
+      box-shadow: var(--shadow);
+      min-width: 0;
+    }
+    .card h3 { margin: 0 0 12px; font-size: 17px; font-weight: 800; letter-spacing: -.3px; }
+
+    .cardhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .cardhead h3 { margin: 0; }
+
+    .metric { min-height: 112px; }
+    .metric small { color: var(--muted); }
+    .metric strong {
+      display: block;
+      margin: 7px 0 2px;
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -.8px;
+    }
+
+    /* Elemente clicabile din dashboard */
+    .clickable { cursor: pointer; transition: transform .12s ease, box-shadow .12s ease; }
+    .clickable:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
+    .clickable:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+    /* Bara de profit */
+    .hero {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 13px;
+      padding: 22px 24px;
+      background: linear-gradient(115deg, #704080, #48215d);
+      color: #fff;
+    }
+    .hero-label { font-size: 13px; font-weight: 650; opacity: .88; }
+    .hero-value {
+      margin: 4px 0;
+      font-size: clamp(28px, 4vw, 38px);
+      font-weight: 850;
+      letter-spacing: -1.2px;
+    }
+    .hero-sub { font-size: 12px; opacity: .85; }
+    .hero-arrow { font-size: 38px; opacity: .9; }
+
+    /* Bare venituri recente */
+    .barrow {
+      display: grid;
+      grid-template-columns: 92px 1fr 80px;
+      gap: 10px;
+      align-items: center;
+      margin: 6px -8px;
+      padding: 6px 8px;
+      border-radius: 10px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .barrow:hover { background: var(--panel2); }
+    .barrow b { text-align: right; color: var(--text); }
+    .bar { height: 9px; border-radius: 99px; background: var(--panel2); overflow: hidden; }
+    .bar i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+
+    .carbox { display: flex; align-items: center; gap: 12px; }
+    .sep { border: 0; border-top: 1px solid var(--line); margin: 14px 0; }
+
+    /* =========================================================
+       7. FORMULARE
+       ========================================================= */
+    .formgrid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .field { display: grid; gap: 6px; }
+    .field label { font-size: 13px; color: var(--muted); }
+    .wide { grid-column: 1 / -1; }
+
+    input, select, textarea {
+      width: 100%;
+      min-height: 44px;
+      font-size: 16px;
+      padding: 11px;
+      color: var(--text);
+      background: var(--input);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      outline: none;
+    }
+    input:focus, select:focus, textarea:focus {
+      background: var(--panel);
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(91, 43, 112, .1);
+    }
+
+    .formactions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: flex-end;
+      margin-top: 14px;
+    }
+    .formactions.left { justify-content: flex-start; }
+
+    /* =========================================================
+       8. TABELE, LISTE, NOTIȚE
+       ========================================================= */
+    .tablewrap { overflow: auto; -webkit-overflow-scrolling: touch; }
+    table { width: 100%; min-width: 540px; border-collapse: collapse; }
+    th, td { text-align: left; padding: 11px 9px; border-bottom: 1px solid var(--line); font-size: 13px; }
+    th { color: var(--muted); font-weight: 600; background: var(--panel2); }
+
+    .empty { text-align: center; padding: 24px; color: var(--muted); }
+
+    .pill {
+      display: inline-block;
+      border-radius: 99px;
+      padding: 4px 8px;
+      background: var(--accent-soft);
+      color: var(--accent-text);
+      font-size: 12px;
+    }
+
+    .notice {
+      background: var(--panel2);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .doclist { display: grid; gap: 8px; }
+    .doc {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 10px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+    }
+
+    /* =========================================================
+       9. ECRAN AUTENTIFICARE
+       ========================================================= */
+    #authGate {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      background: var(--bg);
+    }
+    #authGate .authcard {
+      width: min(100%, 420px);
+      padding: 24px;
+      border-radius: 22px;
+      background: var(--panel);
+      color: var(--text);
+      box-shadow: 0 18px 60px rgba(38, 21, 47, .13);
+    }
+    #authGate .logo { width: 48px; height: 48px; margin-bottom: 14px; }
+    #authGate h2 { margin: 0 0 8px; font-size: 25px; }
+    #authGate p { color: var(--muted); font-size: 14px; }
+    #authGate .field { margin: 12px 0; }
+    #authGate .btn { width: 100%; min-height: 46px; margin-top: 8px; }
+    #authMessage { margin-top: 12px; }
+
+    /* =========================================================
+       10. RESPONSIVE (tabletă / iPhone)
+       ========================================================= */
+    @media (max-width: 850px) {
+      .app { padding: 12px 12px 100px; }
+      .top { margin-bottom: 15px; }
+      .layout { grid-template-columns: 1fr; }
+      .side { display: none; }
+      .grid { grid-template-columns: repeat(2, 1fr); }
+      .two { grid-template-columns: 1fr; }
+      .pagehead h2 { font-size: 22px; }
+      .card { padding: 15px; }
+
+      .mobilebar {
+        display: flex;
+        justify-content: space-around;
+        position: fixed;
+        left: 0; right: 0; bottom: 0;
+        z-index: 5;
+        padding: 7px max(8px, env(safe-area-inset-right)) calc(7px + env(safe-area-inset-bottom));
+        background: var(--panel);
+        box-shadow: 0 -5px 18px rgba(24, 51, 33, .05);
+      }
+      .mobilebar button {
+        display: grid;
+        justify-items: center;
+        gap: 2px;
+        padding: 5px;
+        border: 0;
+        background: none;
+        color: var(--muted);
+        font-size: 11px;
+      }
+      .mobilebar button.active { color: var(--accent); }
+      .mobilebar button.active .navicon { stroke-width: 2.4; }
+      .mobilebar .navicon { width: 20px; height: 20px; margin: 0 0 2px; }
+    }
+
+    @media (max-width: 600px) {
+      .app { width: 100%; padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
+      .top { gap: 8px; }
+      .actions { gap: 5px; }
+      .actions .btn { font-size: 12px; padding: 8px 9px; min-height: 40px; }
+      .brand { gap: 8px; }
+      .logo { width: 40px; height: 40px; }
+      .brand small { font-size: 10px; }
+      #syncStatus { display: none; }
+
+      .mobilebar { padding-left: 4px; padding-right: 4px; min-height: 64px; }
+      .mobilebar button { flex: 1; min-width: 0; padding: 6px 2px; font-size: 10px; min-height: 48px; }
+      .mobilebar span { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    }
+
+    @media (max-width: 430px) {
+      .metric strong { font-size: 21px; }
+      .formgrid { grid-template-columns: 1fr; }
+      .wide { grid-column: auto; }
+      .brand h1 { font-size: 18px; }
+      .hero { padding: 18px; }
+    }
+
+    @media (display-mode: standalone) {
+      .top { padding-top: env(safe-area-inset-top); }
+    }
+  </style>
+</head>
+
+<body>
+  <!-- ===================== AUTENTIFICARE ===================== -->
+  <div id="authGate">
+    <div class="authcard">
+      <div class="logo"><span>F</span></div>
+      <h2>Fotea</h2>
+      <p>Autentifică-te pentru a sincroniza datele între iPhone și laptop.</p>
+      <form id="authForm">
+        <div class="field">
+          <label for="authEmail">Email</label>
+          <input id="authEmail" type="email" autocomplete="username" required placeholder="adresa@email.com">
+        </div>
+        <div class="field">
+          <label for="authPassword">Parolă</label>
+          <input id="authPassword" type="password" autocomplete="current-password" minlength="8" required placeholder="Minimum 8 caractere">
+        </div>
+        <button class="btn primary" type="submit" id="signInBtn">Intră în cont</button>
+        <button class="btn" type="button" id="signUpBtn">Creează cont</button>
+      </form>
+      <div id="authMessage" class="notice">Datele sunt private și protejate prin autentificare.</div>
+    </div>
+  </div>
+
+  <!-- ===================== APLICAȚIE ===================== -->
+  <div class="app">
+    <header class="top">
+      <div class="brand">
+        <div class="logo"><span>F</span></div>
+        <div>
+          <h1>Fotea</h1>
+          <small id="brandSub"></small>
+        </div>
+      </div>
+      <div class="actions">
+        <span id="syncStatus">Se conectează…</span>
+        <button class="btn ghost" type="button" data-action="toggleTheme" id="themeBtn" title="Schimbă tema">🌙</button>
+        <div class="exportwrap">
+          <button class="btn" type="button" data-action="toggleExport" id="exportBtn" aria-expanded="false">Export ▾</button>
+          <div class="exportmenu hidden" id="exportMenu">
+            <button type="button" data-action="exportPdf">📄 Export PDF</button>
+            <button type="button" data-action="exportExcel">📊 Export Excel</button>
+            <button type="button" data-action="exportBackup">💾 Backup JSON</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="layout">
+      <aside class="side">
+        <nav class="nav" id="sideNav"></nav>
+        <div class="notice section">Datele se sincronizează automat după autentificare.</div>
+      </aside>
+      <main class="content" id="main"></main>
+    </div>
+
+    <nav class="mobilebar" id="mobileNav"></nav>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+  'use strict';
+
+  /* =========================================================
+     1. CONFIGURARE
+     ========================================================= */
+  const SUPABASE_URL = 'https://gybpsgvqbpstvjeyrvrf.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_jnpEULbxFybH_UwyJaocAg_AClDl2Mk';
+  const SYNC_TABLE = 'fotea_state';
+  const STORAGE_KEY = 'bolt-manager-v1'; // păstrat pentru a nu pierde datele existente
+  const SEED_SOURCE = 'totalizare-utilizator-2026-12-14';
+
+  const DEFAULT_SETTINGS = {
+    car: 'Dacia Logan',
+    year: 2021,
+    engine: '1.0 benzină + GPL',
+    fleet: 'GLE PERFORMANCE SRL',
+    rent: 600,
+    rentStart: '2026-12-04',
+    rentFirstPeriodEnd: '2026-12-06',
+    rentFirstPeriodAmount: 257.13,
+    workbookFirstPeriodAmount: 184.26,
+    accountingFirstPeriodAmount: 25,
+    workbookStart: '2026-12-07',
+    workbookWeekly: 430,
+    accountingWeekly: 25,
+    fleetRate: 10
+  };
+
+  const NUMERIC_SETTINGS = [
+    'year', 'rent', 'rentFirstPeriodAmount', 'workbookFirstPeriodAmount',
+    'accountingFirstPeriodAmount', 'workbookWeekly', 'accountingWeekly', 'fleetRate'
+  ];
+
+  const LIST_KEYS = ['days', 'fuel', 'expenses', 'docs', 'odometer'];
+
+  const emptyState = () => ({
+    theme: 'light',
+    settings: { ...DEFAULT_SETTINGS },
+    days: [], fuel: [], expenses: [], docs: [], odometer: []
+  });
+
+  /* =========================================================
+     2. UTILITARE
+     ========================================================= */
+  const pad = n => String(n).padStart(2, '0');
+  const num = n => Number(n) || 0;
+  const round2 = n => Math.round((n + Number.EPSILON) * 100) / 100;
+  const maxDate = (a, b) => (a > b ? a : b);
+  const minDate = (a, b) => (a < b ? a : b);
+
+  function isoLocal(d) { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
+  function today() { return isoLocal(new Date()); }
+  function parseDate(s) { return new Date(s + 'T12:00:00'); }
+  function addDays(s, n) { const d = parseDate(s); d.setDate(d.getDate() + n); return isoLocal(d); }
+
+  function daysBetweenInclusive(a, b) {
+    if (!a || !b || b < a) return 0;
+    return Math.round((parseDate(b) - parseDate(a)) / 86400000) + 1;
+  }
+
+  function longDate(s) {
+    if (!s) return '—';
+    return parseDate(s).toLocaleDateString('ro-RO', { day: 'numeric', month: 'long', year: 'numeric' });
+  }
+
+  function money(n) {
+    return num(n).toLocaleString('ro-RO', { maximumFractionDigits: 2 }) + ' lei';
+  }
+
+  function esc(v) {
+    return String(v ?? '')
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  const total = (list, key) => list.reduce((s, x) => s + num(x[key]), 0);
+  const byDateDesc = list => [...list].sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const dash = v => (v === undefined || v === null || v === '' || v === 0 ? '—' : v);
+
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+
+  /* =========================================================
+     3. STARE + SALVARE LOCALĂ
+     ========================================================= */
+  function normalize(raw) {
+    const src = raw && typeof raw === 'object' ? raw : {};
+    const out = { ...emptyState(), ...src, settings: { ...DEFAULT_SETTINGS, ...(src.settings || {}) } };
+    LIST_KEYS.forEach(k => { if (!Array.isArray(out[k])) out[k] = []; });
+    delete out.settlements; // deconturile se introduc manual în activitatea zilnică
+    if (out.theme !== 'dark') out.theme = 'light';
+    return out;
+  }
+
+  function loadLocal() {
+    try { return normalize(JSON.parse(localStorage.getItem(STORAGE_KEY))); }
+    catch { return normalize(null); }
+  }
+
+  // Alimentările cumulate declarate până la 14.12.2026 – se adaugă o singură dată.
+  function seedFuelTotals() {
+    if (db.fuel.some(x => x.source === SEED_SOURCE)) return;
+    db.fuel.push(
+      { date: '2026-12-14', type: 'GPL', liters: 252.63, price: 4.75, cost: 1200, odo: 0,
+        notes: 'Total alimentări declarate până la 14.12.2026; volum calculat din 1.200 lei / 4,75 lei/L.', source: SEED_SOURCE },
+      { date: '2026-12-14', type: 'Benzină', liters: 5.57, price: 8.98, cost: 50, odo: 0,
+        notes: 'Total alimentări declarate până la 14.12.2026; volum calculat din 50 lei / 8,98 lei/L.', source: SEED_SOURCE }
+    );
+  }
+
+  let db = loadLocal();
+  let currentPage = 'dashboard';
+
+  function save() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+    } catch (err) {
+      console.error('Salvare locală eșuată:', err);
+      return false;
+    }
+    if (sync.ready && sync.user) {
+      clearTimeout(sync.timer);
+      sync.timer = setTimeout(pushRemote, 650);
+    }
+    return true;
+  }
+
+  /* =========================================================
+     4. CALCULE
+     ========================================================= */
+  // Cost cu o primă perioadă fixă + tarif săptămânal alocat proporțional pe zile.
+  function chargeBetween(start, end, { from, firstEnd, firstAmount, regularFrom, weekly }) {
+    if (!start || !end || end < start) return 0;
+    let amount = 0;
+
+    const firstDays = daysBetweenInclusive(from, firstEnd);
+    const overlap = daysBetweenInclusive(maxDate(start, from), minDate(end, firstEnd));
+    if (firstDays > 0 && overlap > 0) {
+      amount += overlap === firstDays ? firstAmount : firstAmount * overlap / firstDays;
+    }
+
+    const regularDays = daysBetweenInclusive(maxDate(start, regularFrom), end);
+    if (regularDays > 0) amount += regularDays * weekly / 7;
+
+    return round2(amount);
+  }
+
+  function rentBetween(start, end) {
+    const s = db.settings;
+    return chargeBetween(start, end, {
+      from: s.rentStart,
+      firstEnd: s.rentFirstPeriodEnd,
+      firstAmount: num(s.rentFirstPeriodAmount),
+      regularFrom: addDays(s.rentFirstPeriodEnd, 1),
+      weekly: num(s.rent)
+    });
+  }
+
+  function weeklyChargesBetween(start, end) {
+    const s = db.settings;
+    return chargeBetween(start, end, {
+      from: s.rentStart,
+      firstEnd: s.rentFirstPeriodEnd,
+      firstAmount: num(s.workbookFirstPeriodAmount) + num(s.accountingFirstPeriodAmount),
+      regularFrom: maxDate(s.workbookStart, addDays(s.rentFirstPeriodEnd, 1)),
+      weekly: num(s.workbookWeekly) + num(s.accountingWeekly)
+    });
+  }
+
+  // Sumar pentru o perioadă (fără argumente = tot istoricul, costuri fixe până azi).
+  function summary(start = null, end = null) {
+    const inRange = x => (!start || x.date >= start) && (!end || x.date <= end);
+    const days = db.days.filter(inRange);
+    const fuel = db.fuel.filter(inRange);
+    const expenses = db.expenses.filter(inRange);
+    const odometer = db.odometer.filter(inRange);
+
+    const periodStart = start || db.settings.rentStart;
+    const periodEnd = end || today();
+
+    const revenue = total(days, 'gross');
+    const fleet = total(days, 'fleetFee');
+    const fuelCost = total(fuel, 'cost');
+    const other = total(expenses, 'amount');
+    const rent = rentBetween(periodStart, periodEnd);
+    const charges = weeklyChargesBetween(periodStart, periodEnd);
+    const costs = round2(fleet + fuelCost + other + rent + charges);
+
+    return {
+      days, fuel, expenses, odometer,
+      revenue, fleet, fuelCost, other, rent, charges, costs,
+      profit: round2(revenue - costs),
+      hours: total(days, 'hours'),
+      km: total(days, 'km')
+    };
+  }
+
+  /* =========================================================
+     5. COMPONENTE UI
+     ========================================================= */
+  const ICONS = {
+    grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+    plus: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
+    fuel: '<path d="M3 21h18M5 21V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v16M5 7h11M16 9h2l2 2v7a2 2 0 0 1-4 0v-4"/><path d="M8 11h5"/>',
+    receipt: '<path d="M5 3h14v18l-3-2-4 2-4-2-3 2z"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+    car: '<path d="m5 11 1.5-5h11L19 11M3 11h18v7H3z"/><path d="M6 18v2m12-2v2M6 14h.01M18 14h.01"/>',
+    chart: '<path d="M4 19V5M4 19h17"/><path d="m7 15 4-4 3 2 6-7"/>',
+    file: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
+    settings: '<circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.5.9l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.5-.9l-1.7.7-1.4-2.4 1.4-1.1a7 7 0 0 1 0-1.8l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.5-.9l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.5.9l1.7-.7 1.4 2.4-1.4 1.1a7 7 0 0 1 0 1.8z"/>'
+  };
+
+  function icon(name) {
+    return `<svg class="navicon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[name] || ICONS.file}</svg>`;
+  }
+
+  // Atribute pentru elemente care duc la o altă pagină (click + tastatură).
+  function linkTo(page, title = '') {
+    return `data-go="${page}" role="button" tabindex="0"${title ? ` title="${esc(title)}"` : ''}`;
+  }
+
+  function card(label, value, sub = '', cls = '', page = '') {
+    const attrs = page ? ` ${linkTo(page, 'Deschide ' + label)}` : '';
+    return `<div class="card metric${page ? ' clickable' : ''}"${attrs}>
+      <small>${label}</small>
+      <strong class="${cls}">${value}</strong>
+      <small>${sub}</small>
+    </div>`;
+  }
+
+  function pageHead(title, subtitle, right = '') {
+    return `<div class="pagehead">
+      <div><h2>${title}</h2><div class="muted">${subtitle}</div></div>
+      ${right}
+    </div>`;
+  }
+
+  function table(headers, rows, emptyText) {
+    if (!rows.length) return `<div class="empty">${emptyText}</div>`;
+    return `<div class="tablewrap"><table>
+      <thead><tr>${headers.map(h => `<th>${h}</th>`).join('')}</tr></thead>
+      <tbody>${rows.map(r => `<tr>${r.map(v => `<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody>
+    </table></div>`;
+  }
+
+  function tableDays(rows) {
+    return table(
+      ['Data', 'Venit net Bolt', 'Comision flotă', 'Ore', 'Km', 'Observații'],
+      rows.map(d => [d.date, money(d.gross), money(d.fleetFee), dash(d.hours), dash(d.km), d.notes || '—']),
+      'Nicio zi înregistrată.'
+    );
+  }
+
+  /* =========================================================
+     6. PAGINI
+     ========================================================= */
+  function viewDashboard() {
+    const s = summary();
+    const recent = byDateDesc(db.days).slice(0, 6);
+    const max = Math.max(1, ...recent.map(d => num(d.gross)));
+
+    const bars = recent.length
+      ? recent.map(d => `
+          <div class="barrow clickable" ${linkTo('daily', 'Vezi activitatea')}>
+            <span>${esc(d.date)}</span>
+            <div class="bar"><i style="width:${Math.max(2, num(d.gross) / max * 100)}%"></i></div>
+            <b>${money(d.gross)}</b>
+          </div>`).join('')
+      : '<div class="empty">Nu ai introdus încă venituri. Adaugă prima zi de lucru.</div>';
+
+    return `
+      ${pageHead('Dashboard', `Situația activității tale · ${new Date().toLocaleDateString('ro-RO')}`,
+        `<button class="btn primary" type="button" data-go="daily">＋ Adaugă activitate</button>`)}
+
+      <div class="card hero clickable" ${linkTo('reports', 'Vezi detaliile profitului')}>
+        <div>
+          <div class="hero-label">PROFIT NET ESTIMAT</div>
+          <div class="hero-value">${money(s.profit)}</div>
+          <div class="hero-sub">După comision flotă, combustibil, cheltuieli, chirie, carte de muncă și contabilitate · apasă pentru detalii</div>
+        </div>
+        <div class="hero-arrow">↗</div>
+      </div>
+
+      <div class="grid">
+        ${card('Venituri', money(s.revenue), 'Total înregistrat', '', 'daily')}
+        ${card('Cheltuieli', money(s.costs), 'Flotă, combustibil, chirie, taxe', '', 'reports')}
+        ${card('Kilometri', s.km.toLocaleString('ro-RO') + ' km', 'Din activitatea zilnică', '', 'car')}
+        ${card('Chirie săptămânală', money(db.settings.rent), 'Din ' + longDate(db.settings.rentStart), '', 'settings')}
+      </div>
+
+      <div class="two section">
+        <div class="card">
+          <div class="cardhead"><h3>Venituri recente</h3><button class="btn ghost" type="button" data-go="daily">Toate →</button></div>
+          <div class="section">${bars}</div>
+        </div>
+        <div class="card clickable" ${linkTo('car', 'Vezi mașina')}>
+          <h3>Mașina ta</h3>
+          <div class="carbox">
+            <div style="font-size:32px">🚗</div>
+            <div><b>${esc(db.settings.car)} ${esc(db.settings.year)}</b><div class="muted small">${esc(db.settings.engine)}</div></div>
+          </div>
+          <hr class="sep">
+          <div class="muted small">Flotă</div>
+          <b>${esc(db.settings.fleet)}</b>
+          <p class="muted small">Comision flotă: ${esc(db.settings.fleetRate)}% din venitul net introdus</p>
+          <div class="notice">Introdu doar venitul rămas după reținerea comisionului Bolt. Aplicația calculează separat comisionul flotei.</div>
+        </div>
+      </div>
+
+      <div class="card section">
+        <div class="cardhead"><h3>Ultimele activități</h3><button class="btn ghost" type="button" data-go="daily">Vezi toate →</button></div>
+        <div class="section">${recent.length ? tableDays(recent) : '<div class="empty">Istoricul este gol momentan.</div>'}</div>
+      </div>`;
+  }
+
+  function viewDaily() {
+    return `
+      ${pageHead('Activitate zilnică', 'Introdu venitul net după comisionul Bolt și activitatea mașinii')}
+      <div class="card">
+        <form id="dayForm">
+          <div class="formgrid">
+            <div class="field"><label>Data</label><input type="date" name="date" value="${today()}" required></div>
+            <div class="field"><label>Venit net după comisionul Bolt (lei)</label><input type="number" step="0.01" min="0" name="gross" placeholder="0,00" required></div>
+            <div class="field"><label>Ore lucrate</label><input type="number" step="0.25" min="0" name="hours" placeholder="Ex. 8"></div>
+            <div class="field"><label>Kilometri parcurși în ziua respectivă</label><input type="number" min="0" name="km" placeholder="Ex. 140"></div>
+            <div class="field"><label>Bonusuri (lei)</label><input type="number" step="0.01" min="0" name="bonus" placeholder="0"></div>
+            <div class="field"><label>Bacșișuri (lei)</label><input type="number" step="0.01" min="0" name="tips" placeholder="0"></div>
+            <div class="field wide"><label>Observații</label><input name="notes" placeholder="Opțional"></div>
+          </div>
+          <div class="notice section">Introdu doar suma netă afișată de Bolt după reținerea comisionului platformei. Aplicația calculează automat comisionul flotei din acest venit net.</div>
+          <div class="formactions"><button class="btn primary" type="submit">Salvează activitatea</button></div>
+        </form>
+      </div>
+      <div class="card section">
+        <h3>Istoric activitate</h3>
+        ${tableDays(byDateDesc(db.days))}
+      </div>`;
+  }
+
+  function viewFuel() {
+    const rows = byDateDesc(db.fuel).map(x => [x.date, x.type, x.liters, x.price, money(x.cost), dash(x.odo)]);
+    return `
+      ${pageHead('Alimentări', 'Evidență separată GPL și benzină')}
+      <div class="card">
+        <form id="fuelForm">
+          <div class="formgrid">
+            <div class="field"><label>Data</label><input type="date" name="date" value="${today()}" required></div>
+            <div class="field"><label>Combustibil</label><select name="type"><option>GPL</option><option>Benzină</option></select></div>
+            <div class="field"><label>Litri</label><input type="number" name="liters" step="0.01" min="0" required placeholder="Ex. 32"></div>
+            <div class="field"><label>Preț / litru (lei)</label><input type="number" name="price" step="0.001" min="0" required placeholder="Ex. 3.75"></div>
+            <div class="field"><label>Total plătit (lei)</label><input type="number" name="cost" step="0.01" min="0" placeholder="Se calculează automat"></div>
+            <div class="field"><label>Kilometraj la alimentare</label><input type="number" name="odo" min="0" placeholder="Ex. 128500"></div>
+            <div class="field wide"><label>Stație / observații</label><input name="notes" placeholder="Opțional"></div>
+          </div>
+          <div class="formactions"><button class="btn primary" type="submit">＋ Salvează alimentarea</button></div>
+        </form>
+      </div>
+      <div class="grid section">
+        ${card('Total alimentări', money(total(db.fuel, 'cost')), 'GPL + benzină')}
+        ${card('Litri înregistrați', total(db.fuel, 'liters').toFixed(2) + ' L', 'Toate alimentările')}
+        ${card('GPL', money(total(db.fuel.filter(x => x.type === 'GPL'), 'cost')), 'Cost înregistrat')}
+        ${card('Benzină', money(total(db.fuel.filter(x => x.type === 'Benzină'), 'cost')), 'Cost înregistrat')}
+      </div>
+      <div class="card section">
+        <h3>Istoric alimentări</h3>
+        ${table(['Data', 'Tip', 'Litri', 'Preț/L', 'Total', 'Km bord'], rows, 'Nicio alimentare înregistrată.')}
+      </div>`;
+  }
+
+  function viewExpenses() {
+    const rows = byDateDesc(db.expenses).map(x => [x.date, x.category, x.description || '—', money(x.amount)]);
+    return `
+      ${pageHead('Cheltuieli', 'Costuri care nu sunt deja incluse în chirie')}
+      <div class="card">
+        <form id="expenseForm">
+          <div class="formgrid">
+            <div class="field"><label>Data</label><input type="date" name="date" value="${today()}" required></div>
+            <div class="field"><label>Categorie</label>
+              <select name="category">
+                <option>Spălătorie</option><option>Parcare</option><option>Consumabile</option>
+                <option>Taxe / acte</option><option>Reparații neacoperite</option><option>Altele</option>
+              </select>
+            </div>
+            <div class="field"><label>Sumă (lei)</label><input type="number" name="amount" step="0.01" min="0" required></div>
+            <div class="field"><label>Descriere</label><input name="description" placeholder="Detalii cheltuială"></div>
+          </div>
+          <div class="formactions"><button class="btn primary" type="submit">Salvează cheltuiala</button></div>
+        </form>
+      </div>
+      <div class="card section">
+        <h3>Istoric cheltuieli</h3>
+        ${table(['Data', 'Categorie', 'Descriere', 'Sumă'], rows, 'Nicio cheltuială înregistrată.')}
+      </div>`;
+  }
+
+  function viewCar() {
+    const last = db.odometer[db.odometer.length - 1];
+    const rows = [...db.odometer].reverse().map(x => [x.date, num(x.value).toLocaleString('ro-RO'), dash(x.km), x.notes || '—']);
+    return `
+      ${pageHead('Mașina mea', 'Date tehnice și kilometraj')}
+      <div class="grid">
+        ${card('Mașină', esc(db.settings.car), 'An ' + esc(db.settings.year))}
+        ${card('Motorizare', esc(db.settings.engine), '')}
+        ${card('Chirie', money(db.settings.rent), 'Săptămânal', '', 'settings')}
+        ${card('Kilometraj actual', last ? num(last.value).toLocaleString('ro-RO') + ' km' : 'Neînregistrat', last ? 'Ultima citire: ' + esc(last.date) : 'Adaugă prima citire')}
+      </div>
+      <div class="card section">
+        <h3>Adaugă kilometraj</h3>
+        <form id="odoForm">
+          <div class="formgrid">
+            <div class="field"><label>Data</label><input name="date" type="date" value="${today()}" required></div>
+            <div class="field"><label>Kilometraj bord (km)</label><input name="value" type="number" min="0" required placeholder="Ex. 128500"></div>
+            <div class="field"><label>Km parcurși de la ultima citire</label><input name="km" type="number" min="0" placeholder="Gol = se calculează automat"></div>
+            <div class="field"><label>Observații</label><input name="notes" placeholder="Ex. început evidență"></div>
+          </div>
+          <div class="formactions"><button class="btn primary" type="submit">Salvează kilometrajul</button></div>
+        </form>
+      </div>
+      <div class="card section">
+        <h3>Istoric kilometraj</h3>
+        ${table(['Data', 'Km bord', 'Km de la citirea anterioară', 'Observații'], rows, 'Încă nu există citiri. Prima citire stabilește punctul de pornire.')}
+      </div>`;
+  }
+
+  function viewReports() {
+    const s = summary();
+    const st = db.settings;
+    const weeklyCharges = num(st.workbookWeekly) + num(st.accountingWeekly);
+    return `
+      ${pageHead('Rapoarte', 'Sumar calculat din înregistrările tale',
+        `<button class="btn" type="button" data-action="exportCsv">Export CSV</button>`)}
+      <div class="grid">
+        ${card('Venit net Bolt', money(s.revenue), 'După comisionul platformei', '', 'daily')}
+        ${card('Comision flotă', money(s.fleet), st.fleetRate + '% din venit')}
+        ${card('Combustibil', money(s.fuelCost), 'GPL + benzină', '', 'fuel')}
+        ${card('Alte cheltuieli', money(s.other), 'Introduse manual', '', 'expenses')}
+        ${card('Chirie acumulată', money(s.rent), 'Din ' + longDate(st.rentStart), '', 'settings')}
+        ${card('Carte de muncă + contabil', money(s.charges), `${money(weeklyCharges)}/săptămână din ${longDate(st.workbookStart)}`, '', 'settings')}
+        ${card('Profit estimat', money(s.profit), 'Înainte de taxe personale', 'green')}
+        ${card('Ore înregistrate', s.hours.toFixed(1) + ' h', s.hours ? money(s.profit / s.hours) + ' / oră' : '')}
+      </div>
+
+      <div class="card section">
+        <h3>Rapoarte periodice</h3>
+        <p class="muted">Alege săptămâna sau luna, apoi descarcă raportul în PDF sau Excel.</p>
+        <div class="formgrid">
+          <div class="field"><label>Săptămână (alege o zi din săptămâna dorită)</label><input id="weeklyDate" type="date" value="${today()}"></div>
+          <div class="field"><label>Lună</label><input id="monthlyDate" type="month" value="${today().slice(0, 7)}"></div>
+        </div>
+        <div class="formactions left">
+          <button class="btn primary" type="button" data-action="periodReport" data-kind="week" data-format="pdf">Raport săptămânal PDF</button>
+          <button class="btn" type="button" data-action="periodReport" data-kind="week" data-format="excel">Raport săptămânal Excel</button>
+          <button class="btn primary" type="button" data-action="periodReport" data-kind="month" data-format="pdf">Raport lunar PDF</button>
+          <button class="btn" type="button" data-action="periodReport" data-kind="month" data-format="excel">Raport lunar Excel</button>
+        </div>
+      </div>
+
+      <div class="notice section">Profitul este o estimare de gestiune, nu profit contabil/fiscal. Nu include taxe PFA/SRL, eventuale rețineri suplimentare ale flotei sau costuri neînregistrate. Nu dubla bonusurile dacă sunt deja incluse în venitul net.</div>`;
+  }
+
+  function viewDocs() {
+    const list = db.docs.length
+      ? db.docs.map((d, i) => `
+          <div class="doc">
+            <div><b>${esc(d.name)}</b><div class="muted small">${esc(d.type)} · ${esc(d.date)} · ${esc(d.size)}</div></div>
+            <button class="btn" type="button" data-action="downloadDoc" data-index="${i}">Descarcă</button>
+          </div>`).join('')
+      : '<div class="empty">Nu ai încă documente încărcate.</div>';
+
+    return `
+      ${pageHead('Documente', 'Bonuri, facturi, documente și acte auto')}
+      <div class="card">
+        <form id="docForm">
+          <div class="formgrid">
+            <div class="field"><label>Tip document</label>
+              <select name="type">
+                <option>Bon carburant</option><option>Factură</option><option>Document mașină</option>
+                <option>Service / reparație</option><option>Alt document</option>
+              </select>
+            </div>
+            <div class="field"><label>Data documentului</label><input type="date" name="date" value="${today()}"></div>
+            <div class="field wide"><label>Fișier (poză sau PDF)</label><input type="file" name="file" accept="image/*,.pdf" required></div>
+          </div>
+          <div class="formactions"><button class="btn primary" type="submit">Adaugă document</button></div>
+        </form>
+        <p class="muted small">Documentele sunt salvate împreună cu restul datelor. Evită fișierele foarte mari.</p>
+      </div>
+      <div class="card section">
+        <h3>Arhivă documente</h3>
+        <div class="doclist">${list}</div>
+      </div>`;
+  }
+
+  function viewSettings() {
+    const s = db.settings;
+    const field = (label, name, type = 'text', extra = '') =>
+      `<div class="field"><label>${label}</label><input name="${name}" type="${type}" value="${esc(s[name])}" ${extra}></div>`;
+
+    return `
+      ${pageHead('Setări', 'Datele mașinii și ale colaborării')}
+      <div class="card">
+        <form id="settingsForm">
+          <div class="formgrid">
+            ${field('Mașină', 'car')}
+            ${field('An', 'year', 'number')}
+            ${field('Motorizare', 'engine')}
+            ${field('Flotă', 'fleet')}
+            ${field('Comision flotă (%)', 'fleetRate', 'number', 'step="0.1"')}
+            ${field('Chirie (lei/săptămână)', 'rent', 'number', 'step="0.01"')}
+            ${field('Data de început a chiriei', 'rentStart', 'date')}
+            ${field('Sfârșit primă perioadă', 'rentFirstPeriodEnd', 'date')}
+            ${field('Chirie primă perioadă (lei)', 'rentFirstPeriodAmount', 'number', 'step="0.01"')}
+            ${field('Carte de muncă primă perioadă (lei)', 'workbookFirstPeriodAmount', 'number', 'step="0.01"')}
+            ${field('Contabilitate primă perioadă (lei)', 'accountingFirstPeriodAmount', 'number', 'step="0.01"')}
+            ${field('Început carte de muncă + contabilitate', 'workbookStart', 'date')}
+            ${field('Carte de muncă (lei/săptămână)', 'workbookWeekly', 'number', 'step="0.01"')}
+            ${field('Contabilitate (lei/săptămână)', 'accountingWeekly', 'number', 'step="0.01"')}
+            <div class="notice wide">
+              Prima perioadă (${esc(s.rentStart)} – ${esc(s.rentFirstPeriodEnd)}): chirie ${money(s.rentFirstPeriodAmount)},
+              carte de muncă ${money(s.workbookFirstPeriodAmount)}, contabilitate ${money(s.accountingFirstPeriodAmount)}.
+              Din ${esc(s.workbookStart)}: chirie ${money(s.rent)} + carte de muncă ${money(s.workbookWeekly)} + contabilitate ${money(s.accountingWeekly)} pe săptămână.
+              Costurile recurente sunt alocate proporțional pe zile.
+            </div>
+          </div>
+          <div class="formactions"><button class="btn primary" type="submit">Salvează setările</button></div>
+        </form>
+      </div>
+
+      <div class="card section">
+        <h3>Cont Fotea</h3>
+        <p class="muted">${sync.user ? 'Conectat ca <b>' + esc(sync.user.email) + '</b>. ' : ''}Sincronizarea automată este activă când apare „Sincronizat” în antet.</p>
+        <div class="formactions left">
+          <button class="btn" type="button" data-action="signOut">Deconectare</button>
+          <button class="btn" type="button" data-action="syncNow">Sincronizează acum</button>
+        </div>
+      </div>
+
+      <div class="card section">
+        <h3>Backup și date</h3>
+        <p class="muted">Exportă periodic un backup JSON. După autentificare, modificările se sincronizează automat între dispozitive.</p>
+        <div class="formactions">
+          <button class="btn" type="button" data-action="exportBackup">Descarcă backup</button>
+          <label class="btn">Importă backup<input type="file" id="importFile" accept="application/json" hidden></label>
+          <button class="btn danger" type="button" data-action="resetData">Șterge toate datele</button>
+        </div>
+      </div>`;
+  }
+
+  const PAGES = [
+    { id: 'dashboard', icon: 'grid',     title: 'Dashboard',   view: viewDashboard, mobile: true },
+    { id: 'daily',     icon: 'plus',     title: 'Activitate',  view: viewDaily,     mobile: true },
+    { id: 'fuel',      icon: 'fuel',     title: 'Alimentări',  view: viewFuel,      mobile: true },
+    { id: 'expenses',  icon: 'receipt',  title: 'Cheltuieli',  view: viewExpenses,  mobile: true },
+    { id: 'car',       icon: 'car',      title: 'Mașina mea',  view: viewCar },
+    { id: 'reports',   icon: 'chart',    title: 'Rapoarte',    view: viewReports,   mobile: true },
+    { id: 'docs',      icon: 'file',     title: 'Documente',   view: viewDocs },
+    { id: 'settings',  icon: 'settings', title: 'Setări',      view: viewSettings }
+  ];
+
+  /* =========================================================
+     7. RANDARE + NAVIGARE
+     ========================================================= */
+  function renderNav() {
+    const btn = (p, mobile) =>
+      `<button type="button" data-go="${p.id}" class="${currentPage === p.id ? 'active' : ''}">${icon(p.icon)}${mobile ? `<span>${p.title}</span>` : p.title}</button>`;
+    document.getElementById('sideNav').innerHTML = PAGES.map(p => btn(p, false)).join('');
+    document.getElementById('mobileNav').innerHTML = PAGES.filter(p => p.mobile).map(p => btn(p, true)).join('');
+  }
+
+  function render() {
+    document.documentElement.dataset.theme = db.theme;
+    document.getElementById('themeBtn').textContent = db.theme === 'dark' ? '☀️' : '🌙';
+    document.getElementById('brandSub').textContent = `${db.settings.fleet} · ${db.settings.car} ${db.settings.year}`;
+    renderNav();
+    const page = PAGES.find(p => p.id === currentPage) || PAGES[0];
+    document.getElementById('main').innerHTML = page.view();
+  }
+
+  function go(pageId) {
+    if (!PAGES.some(p => p.id === pageId)) return;
+    currentPage = pageId;
+    render();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  /* =========================================================
+     8. FORMULARE
+     ========================================================= */
+  function commit() {
+    if (!save()) alert('Nu am putut salva datele local (spațiu insuficient?).');
+    render();
+  }
+
+  const FORMS = {
+    dayForm(form, x) {
+      const gross = num(x.gross);
+      db.days.push({
+        date: x.date,
+        gross,
+        boltFee: 0,
+        fleetFee: round2(Math.max(0, gross) * num(db.settings.fleetRate) / 100),
+        hours: num(x.hours),
+        km: num(x.km),
+        bonus: num(x.bonus),
+        tips: num(x.tips),
+        notes: x.notes
+      });
+      commit();
+    },
+
+    fuelForm(form, x) {
+      const liters = num(x.liters), price = num(x.price);
+      db.fuel.push({
+        date: x.date, type: x.type, liters, price,
+        cost: num(x.cost) || round2(liters * price),
+        odo: num(x.odo), notes: x.notes
+      });
+      commit();
+    },
+
+    expenseForm(form, x) {
+      db.expenses.push({ date: x.date, category: x.category, description: x.description, amount: num(x.amount) });
+      commit();
+    },
+
+    odoForm(form, x) {
+      const value = num(x.value);
+      const last = db.odometer[db.odometer.length - 1];
+      let km = num(x.km);
+      if (!km && last && value > num(last.value)) km = value - num(last.value);
+      db.odometer.push({ date: x.date, value, km, notes: x.notes });
+      commit();
+    },
+
+    settingsForm(form, x) {
+      const next = { ...db.settings, ...x };
+      NUMERIC_SETTINGS.forEach(k => { next[k] = num(x[k]); });
+      next.rentStart ||= DEFAULT_SETTINGS.rentStart;
+      next.rentFirstPeriodEnd ||= DEFAULT_SETTINGS.rentFirstPeriodEnd;
+      next.workbookStart ||= DEFAULT_SETTINGS.workbookStart;
+      db.settings = next;
+      commit();
+    },
+
+    docForm(form) {
+      const file = form.elements.file.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        db.docs.push({
+          type: form.elements.type.value,
+          date: form.elements.date.value,
+          name: file.name,
+          size: (file.size / 1024).toFixed(0) + ' KB',
+          data: reader.result
+        });
+        if (!save()) {
+          db.docs.pop();
+          alert('Fișierul este prea mare pentru stocare. Încearcă un fișier mai mic.');
+          return;
+        }
+        render();
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  /* =========================================================
+     9. EXPORTURI
+     ========================================================= */
+  const REPORT_CSS = `
+    body{font:12px Arial,sans-serif;color:#17221a;margin:28px}
+    h1{font-size:22px;margin-bottom:4px}
+    h2{font-size:15px;margin:22px 0 8px}
+    p{color:#536257}
+    .summary{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:18px 0}
+    .box{border:1px solid #ccd7ce;padding:10px;border-radius:6px}
+    .box b{display:block;font-size:15px;margin-top:5px}
+    table{width:100%;border-collapse:collapse;margin:8px 0 18px}
+    tr{page-break-inside:avoid}
+    th,td{border:1px solid #d5ddd6;padding:6px;text-align:left}
+    th{background:#edf3ee}
+    footer{margin-top:24px;color:#657368;font-size:10px}
+    @media print{body{margin:12mm}}`;
+
+  function reportTables(s) {
+    const t = (title, headers, rows) => `<h2>${title}</h2><table>
+      <thead><tr>${headers.map(h => `<th>${h}</th>`).join('')}</tr></thead>
+      <tbody>${rows.length
+        ? rows.map(r => `<tr>${r.map(v => `<td>${esc(dash(v))}</td>`).join('')}</tr>`).join('')
+        : `<tr><td colspan="${headers.length}">Nu există înregistrări.</td></tr>`}</tbody></table>`;
+
+    return t('Activitate', ['Data', 'Venit net Bolt', 'Comision flotă', 'Ore', 'Km', 'Note'],
+        s.days.map(d => [d.date, money(d.gross), money(d.fleetFee), d.hours, d.km, d.notes]))
+      + t('Alimentări', ['Data', 'Combustibil', 'Litri', 'Preț/litru', 'Cost', 'Km bord'],
+        s.fuel.map(x => [x.date, x.type, x.liters, x.price, money(x.cost), x.odo]))
+      + t('Cheltuieli', ['Data', 'Categorie', 'Descriere', 'Sumă'],
+        s.expenses.map(x => [x.date, x.category, x.description, money(x.amount)]))
+      + t('Kilometraj', ['Data', 'Km bord', 'Km parcurși', 'Observații'],
+        s.odometer.map(x => [x.date, x.value, x.km, x.notes]));
+  }
+
+  function summaryRows(s) {
+    return [
+      ['Venit net Bolt', money(s.revenue)],
+      ['Comision flotă', money(s.fleet)],
+      ['Combustibil', money(s.fuelCost)],
+      ['Alte cheltuieli', money(s.other)],
+      ['Chirie', money(s.rent)],
+      ['Carte de muncă + contabilitate', money(s.charges)],
+      ['Profit estimat', money(s.profit)],
+      ['Ore lucrate', s.hours.toFixed(1) + ' h'],
+      ['Km înregistrați', s.km.toLocaleString('ro-RO') + ' km']
+    ];
+  }
+
+  function openPrintWindow(title, s) {
+    const html = `<!doctype html><html lang="ro"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${REPORT_CSS}</style></head><body>
+      <h1>Fotea – ${esc(title)}</h1>
+      <p>${esc(db.settings.fleet)} · ${esc(db.settings.car)} ${esc(db.settings.year)} · Generat la ${new Date().toLocaleString('ro-RO')}</p>
+      <div class="summary">${summaryRows(s).map(([k, v]) => `<div class="box">${k}<b>${v}</b></div>`).join('')}</div>
+      ${reportTables(s)}
+      <footer>Raport orientativ de gestiune. Profitul nu reprezintă profit contabil sau fiscal. Costurile recurente sunt alocate proporțional pe zile.</footer>
+      <script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script>
+    </body></html>`;
+
+    const w = window.open('', '_blank');
+    if (!w) { alert('Permite ferestrele pop-up pentru a genera PDF-ul.'); return; }
+    w.document.open();
+    w.document.write(html);
+    w.document.close();
+  }
+
+  function buildWorkbook(sheets) {
+    const cell = v => {
+      const type = typeof v === 'number' && Number.isFinite(v) ? 'Number' : 'String';
+      return `<Cell><Data ss:Type="${type}">${esc(v ?? '')}</Data></Cell>`;
+    };
+    const body = sheets.map(sh =>
+      `<Worksheet ss:Name="${esc(sh.name)}"><Table>${sh.rows.map(r => `<Row>${r.map(cell).join('')}</Row>`).join('')}</Table></Worksheet>`
+    ).join('');
+    return `<?xml version="1.0"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Styles><Style ss:ID="Default" ss:Name="Normal"><Alignment ss:Vertical="Center"/></Style></Styles>${body}</Workbook>`;
+  }
+
+  function exportWorkbook(s, filename, extraSheets = []) {
+    const sheets = [
+      ...extraSheets,
+      { name: 'Activitate', rows: [['Data', 'Venit net Bolt (lei)', 'Comision flotă (lei)', 'Ore', 'Km', 'Bonusuri (lei)', 'Bacșiș (lei)', 'Note'],
+        ...s.days.map(d => [d.date, num(d.gross), num(d.fleetFee), num(d.hours), num(d.km), num(d.bonus), num(d.tips), d.notes])] },
+      { name: 'Alimentari', rows: [['Data', 'Combustibil', 'Litri', 'Preț/litru (lei)', 'Cost (lei)', 'Kilometraj', 'Note'],
+        ...s.fuel.map(x => [x.date, x.type, num(x.liters), num(x.price), num(x.cost), num(x.odo), x.notes])] },
+      { name: 'Cheltuieli', rows: [['Data', 'Categorie', 'Descriere', 'Sumă (lei)'],
+        ...s.expenses.map(x => [x.date, x.category, x.description, num(x.amount)])] },
+      { name: 'Kilometraj', rows: [['Data', 'Kilometraj bord (km)', 'Km parcurși', 'Observații'],
+        ...s.odometer.map(x => [x.date, num(x.value), num(x.km), x.notes])] }
+    ];
+    downloadBlob(new Blob([buildWorkbook(sheets)], { type: 'application/vnd.ms-excel;charset=utf-8' }), filename);
+  }
+
+  function periodBounds(kind) {
+    if (kind === 'week') {
+      const val = document.getElementById('weeklyDate')?.value || today();
+      const d = parseDate(val);
+      if (Number.isNaN(d.getTime())) { alert('Alege o dată validă.'); return null; }
+      const start = addDays(val, -((d.getDay() + 6) % 7));
+      const end = addDays(start, 6);
+      return { start, end, label: `Săptămâna ${start} – ${end}` };
+    }
+    const val = document.getElementById('monthlyDate')?.value || today().slice(0, 7);
+    if (!/^\d{4}-\d{2}$/.test(val)) { alert('Alege o lună validă.'); return null; }
+    const [y, m] = val.split('-').map(Number);
+    return { start: `${val}-01`, end: `${val}-${pad(new Date(y, m, 0).getDate())}`, label: `Luna ${val}` };
+  }
+
+  function periodReport(kind, format) {
+    const b = periodBounds(kind);
+    if (!b) return;
+    const s = summary(b.start, b.end);
+    if (format === 'excel') {
+      const slug = b.label.replace(/[^0-9A-Za-zăâîșțĂÂÎȘȚ -]/g, '').replace(/\s+/g, '-');
+      exportWorkbook(s, `fotea-${slug}.xls`, [{ name: 'Sumar', rows: [['Indicator', 'Valoare'], ...summaryRows(s)] }]);
+    } else {
+      openPrintWindow(b.label, s);
+    }
+  }
+
+  function exportCsv() {
+    const rows = [['Data', 'Venit net Bolt', 'Comision flota', 'Ore', 'Km', 'Note'],
+      ...db.days.map(d => [d.date, d.gross, d.fleetFee, d.hours, d.km, String(d.notes || '').replace(/[;\n]/g, ' ')])];
+    const csv = '\ufeff' + rows.map(r => r.join(';')).join('\n');
+    downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), 'fotea-activitate.csv');
+  }
+
+  /* =========================================================
+     10. SINCRONIZARE (Supabase)
+     ========================================================= */
+  const sync = { client: null, user: null, ready: false, timer: null, busy: false };
+
+  function setStatus(text) { document.getElementById('syncStatus').textContent = text; }
+  function authMessage(text) { document.getElementById('authMessage').textContent = text; }
+  function showGate(show) { document.getElementById('authGate').classList.toggle('hidden', !show); }
+
+  async function pushRemote() {
+    if (!sync.ready || !sync.user || sync.busy) return;
+    sync.busy = true;
+    try {
+      const { error } = await sync.client.from(SYNC_TABLE).upsert(
+        { user_id: sync.user.id, payload: db, updated_at: new Date().toISOString() },
+        { onConflict: 'user_id' }
+      );
+      if (error) throw error;
+      setStatus('Sincronizat');
+    } catch (err) {
+      console.error('Fotea sync:', err);
+      setStatus('Eroare la salvare');
+    } finally {
+      sync.busy = false;
+    }
+  }
+
+  async function finishLogin(user) {
+    sync.user = user;
+    setStatus('Se sincronizează…');
+
+    const { data, error } = await sync.client.from(SYNC_TABLE).select('payload').eq('user_id', user.id).maybeSingle();
+    if (error) throw error;
+
+    if (data && data.payload) {
+      db = normalize(data.payload);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+    } else {
+      const { error: upErr } = await sync.client.from(SYNC_TABLE).upsert(
+        { user_id: user.id, payload: db, updated_at: new Date().toISOString() },
+        { onConflict: 'user_id' }
+      );
+      if (upErr) throw upErr;
+    }
+
+    sync.ready = true;
+    showGate(false);
+    setStatus('Sincronizat');
+    render();
+  }
+
+  async function initSync() {
+    try {
+      if (!window.supabase?.createClient) throw new Error('Nu s-a încărcat biblioteca Supabase. Verifică internetul.');
+      sync.client = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+      });
+
+      document.getElementById('authForm').addEventListener('submit', async e => {
+        e.preventDefault();
+        const email = document.getElementById('authEmail').value.trim();
+        const password = document.getElementById('authPassword').value;
+        const btn = document.getElementById('signInBtn');
+        btn.disabled = true;
+        authMessage('Se verifică datele…');
+        try {
+          const { data, error } = await sync.client.auth.signInWithPassword({ email, password });
+          if (error) throw error;
+          await finishLogin(data.user);
+        } catch (err) {
+          authMessage(err.message || 'Nu am putut intra în cont.');
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      document.getElementById('signUpBtn').addEventListener('click', async () => {
+        const email = document.getElementById('authEmail').value.trim();
+        const password = document.getElementById('authPassword').value;
+        if (!email || password.length < 8) { authMessage('Introdu emailul și o parolă de minimum 8 caractere.'); return; }
+        authMessage('Se creează contul…');
+        try {
+          const { data, error } = await sync.client.auth.signUp({ email, password });
+          if (error) throw error;
+          if (data.session) await finishLogin(data.user);
+          else authMessage('Cont creat. Verifică emailul și confirmă adresa, apoi intră în Fotea.');
+        } catch (err) {
+          authMessage(err.message || 'Nu am putut crea contul.');
+        }
+      });
+
+      sync.client.auth.onAuthStateChange(event => {
+        if (event === 'SIGNED_OUT') {
+          sync.ready = false;
+          sync.user = null;
+          showGate(true);
+          setStatus('Deconectat');
+        }
+      });
+
+      const { data: { session } } = await sync.client.auth.getSession();
+      if (session?.user) await finishLogin(session.user);
+      else setStatus('Autentificare necesară');
+    } catch (err) {
+      console.error(err);
+      authMessage('Conectarea nu este încă disponibilă: ' + (err.message || err));
+      setStatus('Indisponibil');
+    }
+  }
+
+  /* =========================================================
+     11. ACȚIUNI (butoane cu data-action)
+     ========================================================= */
+  function closeExportMenu() {
+    document.getElementById('exportMenu').classList.add('hidden');
+    document.getElementById('exportBtn').setAttribute('aria-expanded', 'false');
+  }
+
+  const ACTIONS = {
+    toggleTheme() { db.theme = db.theme === 'dark' ? 'light' : 'dark'; save(); render(); },
+    toggleExport() {
+      const menu = document.getElementById('exportMenu');
+      const open = menu.classList.toggle('hidden') === false;
+      document.getElementById('exportBtn').setAttribute('aria-expanded', String(open));
+    },
+    exportPdf() { closeExportMenu(); openPrintWindow('Raport complet', summary()); },
+    exportExcel() {
+      closeExportMenu();
+      const s = summary();
+      exportWorkbook(s, 'fotea-raport.xls', [{ name: 'Sumar', rows: [['Indicator', 'Valoare'], ...summaryRows(s)] }]);
+    },
+    exportBackup() {
+      closeExportMenu();
+      downloadBlob(new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' }), 'fotea-backup.json');
+    },
+    exportCsv,
+    periodReport(el) { periodReport(el.dataset.kind, el.dataset.format); },
+    downloadDoc(el) {
+      const d = db.docs[Number(el.dataset.index)];
+      if (!d) return;
+      const a = document.createElement('a');
+      a.href = d.data;
+      a.download = d.name;
+      a.click();
+    },
+    signOut() { sync.client?.auth.signOut(); },
+    syncNow() { pushRemote(); },
+    resetData() {
+      if (!confirm('Sigur vrei să ștergi toate datele? Descarcă un backup înainte.')) return;
+      const theme = db.theme;
+      db = emptyState();
+      db.theme = theme;
+      commit();
+    }
+  };
+
+  /* =========================================================
+     12. EVENIMENTE GLOBALE
+     ========================================================= */
+  document.addEventListener('click', e => {
+    const goEl = e.target.closest('[data-go]');
+    if (goEl) { go(goEl.dataset.go); return; }
+
+    const actEl = e.target.closest('[data-action]');
+    if (actEl) { ACTIONS[actEl.dataset.action]?.(actEl); return; }
+
+    if (!e.target.closest('.exportwrap')) closeExportMenu();
+  });
+
+  // Enter / Space pe cardurile clicabile
+  document.addEventListener('keydown', e => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-go][role="button"]')) {
+      e.preventDefault();
+      go(e.target.dataset.go);
+    }
+    if (e.key === 'Escape') closeExportMenu();
+  });
+
+  document.addEventListener('submit', e => {
+    const handler = FORMS[e.target.id];
+    if (!handler) return;
+    e.preventDefault();
+    handler(e.target, Object.fromEntries(new FormData(e.target)));
+  });
+
+  // Calcul automat total alimentare
+  document.addEventListener('input', e => {
+    const form = e.target.form;
+    if (!form || form.id !== 'fuelForm' || !['liters', 'price'].includes(e.target.name)) return;
+    form.elements.cost.value = (num(form.elements.liters.value) * num(form.elements.price.value)).toFixed(2);
+  });
+
+  // Import backup
+  document.addEventListener('change', e => {
+    if (e.target.id !== 'importFile') return;
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        db = normalize(JSON.parse(reader.result));
+        commit();
+        alert('Backup importat.');
+      } catch {
+        alert('Fișier JSON invalid.');
+      }
+    };
+    reader.readAsText(file);
+  });
+
+  /* =========================================================
+     13. PORNIRE
+     ========================================================= */
+  seedFuelTotals();
+  save();
+  render();
+  initSync();
+
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+  </script>
+</body>
+</html>

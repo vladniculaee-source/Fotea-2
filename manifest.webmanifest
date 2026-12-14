@@ -1,0 +1,12 @@
+{
+  "name": "Fotea",
+  "short_name": "Fotea",
+  "description": "Evidența veniturilor, cheltuielilor și mașinii pentru activitatea Bolt.",
+  "lang": "ro-RO",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f3f7",
+  "theme_color": "#5b2b70",
+  "icons": [{"src":"icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"},{"src":"apple-touch-icon.png","sizes":"180x180","type":"image/png","purpose":"any"}]
+}
