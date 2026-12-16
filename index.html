@@ -491,7 +491,12 @@
     }
 
     /* Rezumatul zilei */
-    .day-summary { margin:0 0 13px; }
+    .day-summary-toggle { margin-top:14px; }
+    .day-summary-toggle button { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; min-height:48px; padding:12px 15px; border:1px solid var(--line); border-radius:13px; background:var(--panel); color:var(--text); box-shadow:var(--shadow); font-weight:750; text-align:left; }
+    .day-summary-toggle button:hover { border-color:var(--accent); background:var(--hover); }
+    .day-summary-toggle .summary-toggle-icon { display:grid; place-items:center; width:25px; height:25px; border-radius:8px; background:var(--accent-soft); color:var(--accent-text); transition:transform .18s ease; }
+    .day-summary-toggle button[aria-expanded="true"] .summary-toggle-icon { transform:rotate(180deg); }
+    .day-summary { margin:10px 0 0; }
     .day-summary-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px; }
     .day-summary-head h3 { margin:0; }
     .day-summary-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; }
@@ -912,6 +917,7 @@
     localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
   }
   let currentPage = 'dashboard';
+  let dailySummaryOpen = false;
 
   // Datele sunt scrise numai după identificarea contului; fiecare UID are propria cheie.
   // Datele vechi fără cont rămân păstrate separat și nu sunt atribuite automat niciunui utilizator.
@@ -1359,22 +1365,6 @@
         </div>
       </section>
 
-      <section class="card day-summary">
-        <div class="day-summary-head">
-          <h3>Rezumatul zilei</h3>
-          <span class="pill">${todayRows.length ? 'Activitate înregistrată' : 'Încă necompletat'}</span>
-        </div>
-        <div class="day-summary-grid">
-          <div class="day-summary-item"><small>Venit net Bolt</small><strong>${money(todayRevenue)}</strong></div>
-          <div class="day-summary-item"><small>Curse efectuate</small><strong>${todayTrips.toLocaleString('ro-RO')}</strong></div>
-          <div class="day-summary-item"><small>Venit mediu / cursă</small><strong>${moneyOrDash(todayAverage)}</strong></div>
-          <div class="day-summary-item"><small>Ore lucrate</small><strong>${todayHours.toFixed(1)} h</strong></div>
-          <div class="day-summary-item"><small>Km parcurși</small><strong>${todayKm.toLocaleString('ro-RO')} km</strong></div>
-          <div class="day-summary-item"><small>Profit estimat</small><strong>${todayProfit === null ? '—' : money(todayProfit)}</strong></div>
-        </div>
-        <div class="day-summary-foot">${todayRows.length ? 'Bonusuri și bacșișuri înregistrate: ' + money(todayExtras) + '. ' : 'Adaugă activitatea de astăzi pentru a vedea rezultatul zilei. '}Profitul zilnic este estimativ: include costurile fixe repartizate pe zi și cota din combustibilul săptămânii.</div>
-      </section>
-
       <section class="card dashboard-hero">
         <div>
           <div class="dashboard-hero-label">Profit net estimat · de la începutul evidenței</div>
@@ -1447,7 +1437,29 @@
         ${recent.length ? tableDays(recent) : '<div class="empty">Istoricul este gol momentan.</div>'}
       </section>
 
-      ${viewChecklist()}`;
+      ${viewChecklist()}
+
+      <section class="day-summary-toggle">
+        <button type="button" data-action="toggleDaySummary" aria-expanded="${dailySummaryOpen}">
+          <span>Rezumatul zilei · calculat automat din activitate</span>
+          <span class="summary-toggle-icon">${dailySummaryOpen ? '⌃' : '⌄'}</span>
+        </button>
+        ${dailySummaryOpen ? `<div class="card day-summary">
+          <div class="day-summary-head">
+            <h3>${longDate(today())}</h3>
+            <span class="pill">${todayRows.length ? 'Activitate înregistrată' : 'Încă necompletat'}</span>
+          </div>
+          <div class="day-summary-grid">
+            <div class="day-summary-item"><small>Venit net Bolt</small><strong>${money(todayRevenue)}</strong></div>
+            <div class="day-summary-item"><small>Curse efectuate</small><strong>${todayTrips.toLocaleString('ro-RO')}</strong></div>
+            <div class="day-summary-item"><small>Venit mediu / cursă</small><strong>${moneyOrDash(todayAverage)}</strong></div>
+            <div class="day-summary-item"><small>Ore lucrate</small><strong>${todayHours.toFixed(1)} h</strong></div>
+            <div class="day-summary-item"><small>Km parcurși</small><strong>${todayKm.toLocaleString('ro-RO')} km</strong></div>
+            <div class="day-summary-item"><small>Profit estimat</small><strong>${todayProfit === null ? '—' : money(todayProfit)}</strong></div>
+          </div>
+          <div class="day-summary-foot">${todayRows.length ? 'Bonusuri și bacșișuri înregistrate: ' + money(todayExtras) + '. ' : 'Adaugă activitatea de astăzi pentru a vedea rezultatul zilei. '}Nu introduci nimic separat: valorile sunt preluate din activitatea zilnică. Profitul este estimativ și include costurile fixe și cota de combustibil repartizate.</div>
+        </div>` : ''}
+      </section>`;
   }
   // Pe dashboard: duminică seara și luni apare raportul săptămânii încheiate; mereu apare săptămâna în curs.
   function weekDashboard() {
@@ -2493,6 +2505,7 @@
       db.profileAt = Date.now();
       commit();
     },
+    toggleDaySummary() { dailySummaryOpen = !dailySummaryOpen; render(); },
     checkDay(el) { checklistDate = el.dataset.date; render(); },
     checkAdd(el) {
       prefill = { date: checklistDate, fuelType: el.dataset.fuel || null };
