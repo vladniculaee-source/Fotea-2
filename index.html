@@ -950,7 +950,6 @@
     if (!userId) throw new Error('Nu am putut identifica utilizatorul conectat.');
 
     const userKey = `${STORAGE_KEY}:user:${userId}`;
-    const initializedKey = `${ACCOUNT_INIT_PREFIX}${userId}`;
     const freshKey = `${FRESH_ACCOUNT_PREFIX}${userId}`;
     if (activeStorageKey === userKey && !forceFresh) return;
 
@@ -961,34 +960,40 @@
 
     try {
       const saved = localStorage.getItem(userKey);
-      if (saved) {
-        nextState = normalize(JSON.parse(saved));
-      } else {
-        // Migrare sigură: primul cont autentificat pe dispozitiv poate prelua istoricul
-        // vechi, dar numai dacă nu a fost deja revendicat de un alt UID.
-        const mayClaimLegacy = !legacyOwner || legacyOwner === userId;
-        const legacyRaw = mayClaimLegacy ? localStorage.getItem(STORAGE_KEY) : null;
-        let legacyState = null;
-        if (legacyRaw) {
-          const candidate = normalize(JSON.parse(legacyRaw));
-          if ((!candidate.ownerId || candidate.ownerId === userId) && hasLegacyUserData(candidate)) {
-            legacyState = candidate;
-          }
-        }
+      const savedState = saved ? normalize(JSON.parse(saved)) : null;
+      if (savedState?.ownerId && savedState.ownerId !== userId) {
+        throw new Error('Datele locale găsite aparțin altui cont; migrarea a fost oprită.');
+      }
 
-        // O înregistrare locală veche are prioritate față de marcajul de cont nou.
-        // Astfel, istoricul existent nu este înlocuit cu o evidență goală.
-        const shouldStartFresh = !legacyState && (forceFresh || pendingFreshStart);
-        nextState = legacyState || (shouldStartFresh ? newAccountState() : newAccountState());
-        migratedLegacy = Boolean(legacyState);
-        if (shouldStartFresh) localStorage.setItem(freshKey, '1');
+      // Migrare sigură: primul cont autentificat pe dispozitiv poate prelua istoricul
+      // vechi, dar numai dacă nu a fost deja revendicat de un alt UID.
+      const mayClaimLegacy = !legacyOwner || legacyOwner === userId;
+      const legacyRaw = mayClaimLegacy ? localStorage.getItem(STORAGE_KEY) : null;
+      let legacyState = null;
+      if (legacyRaw) {
+        const candidate = normalize(JSON.parse(legacyRaw));
+        if ((!candidate.ownerId || candidate.ownerId === userId) && hasLegacyUserData(candidate)) {
+          legacyState = candidate;
+        }
+      }
+
+      if (legacyState) {
+        // Combinăm istoricul vechi cu datele contului. Asta recuperează și cazul în care
+        // versiunea publicată a creat deja o cheie nouă, dar goală, pentru acest UID.
+        nextState = savedState ? mergeStates(savedState, legacyState) : legacyState;
+        migratedLegacy = true;
+      } else {
+        // Nu resetăm un cont doar fiindcă a fost creat recent. Un cont nou fără rând în
+        // cloud va primi null la citire; un cont cu istoric existent îl va păstra.
+        nextState = savedState || newAccountState();
+        if (!savedState && (forceFresh || pendingFreshStart)) {
+          nextState = newAccountState();
+          localStorage.setItem(freshKey, '1');
+        }
       }
 
       nextState.resetVersion = RESET_VERSION;
       nextState.seedDone = true;
-      if (nextState.ownerId && nextState.ownerId !== userId) {
-        throw new Error('Datele locale găsite aparțin altui cont; migrarea a fost oprită.');
-      }
     } catch (err) {
       console.error('Nu am putut încărca datele locale ale contului:', err);
       throw err;
@@ -1006,7 +1011,6 @@
       localStorage.removeItem(freshKey);
     }
   }
-
   // Combină datele de pe două dispozitive: păstrează toate înregistrările (după id),
   // elimină ce a fost șters pe oricare dintre ele, iar la setări câștigă cea mai recentă modificare.
   function mergeStates(local, remote) {
