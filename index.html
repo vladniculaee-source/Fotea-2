@@ -934,6 +934,17 @@
     }
   }
 
+  function hasLegacyUserData(state) {
+    if (!state || typeof state !== 'object') return false;
+    if (['days', 'fuel', 'expenses', 'docs'].some(key => (state[key] || []).length > 0)) return true;
+    if ((state.odometer || []).some(item => !String(item.id || '').startsWith('odo-start-'))) return true;
+    if (Object.values(state.checklist || {}).some(items => Array.isArray(items) && items.length > 0)) return true;
+    if (state.profile?.name || state.profile?.photo) return true;
+    return Object.keys(DEFAULT_SETTINGS).some(key =>
+      JSON.stringify(state.settings?.[key]) !== JSON.stringify(DEFAULT_SETTINGS[key])
+    );
+  }
+
   function activateUserStorage(user, { forceFresh = false } = {}) {
     const userId = String(user?.id || '');
     if (!userId) throw new Error('Nu am putut identifica utilizatorul conectat.');
@@ -943,46 +954,47 @@
     const freshKey = `${FRESH_ACCOUNT_PREFIX}${userId}`;
     if (activeStorageKey === userKey && !forceFresh) return;
 
-    const createdAt = user.created_at ? new Date(user.created_at).getTime() : 0;
-    const accountIsNew = createdAt > 0 &&
-      Date.now() >= createdAt &&
-      (Date.now() - createdAt) < FRESH_ACCOUNT_WINDOW_MS;
     const pendingFreshStart = localStorage.getItem(freshKey) === '1';
     const wasInitialized = localStorage.getItem(initializedKey) === '1';
     const legacyOwner = localStorage.getItem(LEGACY_OWNER_KEY);
-    const isLegacyDataOwner = legacyOwner === userId;
-    const shouldStartFresh = forceFresh || pendingFreshStart ||
-      (!wasInitialized && accountIsNew && !isLegacyDataOwner);
-
     let nextState;
+    let migratedLegacy = false;
+
     try {
-      if (shouldStartFresh) {
-        // Un cont nou pornește gol. Nu moștenește datele locale sau cloud ale altui cont.
-        nextState = newAccountState();
-        nextState.resetVersion = RESET_VERSION;
-        nextState.seedDone = true;
-        localStorage.setItem(freshKey, '1');
-        sync.forceReset = true;
+      const saved = localStorage.getItem(userKey);
+      if (saved) {
+        nextState = normalize(JSON.parse(saved));
       } else {
-        const saved = localStorage.getItem(userKey);
-        nextState = saved ? normalize(JSON.parse(saved)) : newAccountState();
-        nextState.resetVersion = RESET_VERSION;
-        nextState.seedDone = true;
-        if (nextState.ownerId && nextState.ownerId !== userId) {
-          nextState = newAccountState();
-          nextState.resetVersion = RESET_VERSION;
-          nextState.seedDone = true;
-          sync.forceReset = true;
-          localStorage.setItem(freshKey, '1');
+        // Migrare sigură: primul cont autentificat pe dispozitiv poate prelua istoricul
+        // vechi, dar numai dacă nu a fost deja revendicat de un alt UID.
+        const mayClaimLegacy = !legacyOwner || legacyOwner === userId;
+        const legacyRaw = !wasInitialized && mayClaimLegacy
+          ? localStorage.getItem(STORAGE_KEY)
+          : null;
+        let legacyState = null;
+        if (legacyRaw) {
+          const candidate = normalize(JSON.parse(legacyRaw));
+          if ((!candidate.ownerId || candidate.ownerId === userId) && hasLegacyUserData(candidate)) {
+            legacyState = candidate;
+          }
         }
+
+        // O înregistrare locală veche are prioritate față de marcajul de cont nou.
+        // Astfel, istoricul existent nu este înlocuit cu o evidență goală.
+        const shouldStartFresh = !legacyState && (forceFresh || pendingFreshStart);
+        nextState = legacyState || (shouldStartFresh ? newAccountState() : newAccountState());
+        migratedLegacy = Boolean(legacyState);
+        if (shouldStartFresh) localStorage.setItem(freshKey, '1');
+      }
+
+      nextState.resetVersion = RESET_VERSION;
+      nextState.seedDone = true;
+      if (nextState.ownerId && nextState.ownerId !== userId) {
+        throw new Error('Datele locale găsite aparțin altui cont; migrarea a fost oprită.');
       }
     } catch (err) {
       console.error('Nu am putut încărca datele locale ale contului:', err);
-      nextState = newAccountState();
-      nextState.resetVersion = RESET_VERSION;
-      nextState.seedDone = true;
-      sync.forceReset = true;
-      localStorage.setItem(freshKey, '1');
+      throw err;
     }
 
     nextState.ownerId = userId;
@@ -990,7 +1002,12 @@
     db = normalize(nextState);
     db.ownerId = userId;
     sync.lastRemoteMs = 0;
-    writeLocal();
+    if (!writeLocal()) throw new Error('Nu am putut salva local datele contului.');
+    if (migratedLegacy) {
+      // Păstrăm cheia veche ca copie de siguranță; nu o ștergem și nu o suprascriem.
+      localStorage.setItem(LEGACY_OWNER_KEY, userId);
+      localStorage.removeItem(freshKey);
+    }
   }
 
   // Combină datele de pe două dispozitive: păstrează toate înregistrările (după id),
@@ -2272,11 +2289,11 @@
     sync.pending = false;
     clearTimeout(sync.retry);
     try {
-      if (!sync.forceReset) {
-        const remote = await readRemote(userId);
-        if (!isCurrent()) return;
-        if (remote && timeMs(remote.updated_at) !== sync.lastRemoteMs) absorbRemote(remote);
-      }
+      // Citim întotdeauna rândul acestui UID. Chiar și un cont marcat ca nou
+      // poate avea istoric existent care trebuie păstrat; un cont nou fără rând primește null.
+      const remote = await readRemote(userId);
+      if (!isCurrent()) return;
+      if (remote && timeMs(remote.updated_at) !== sync.lastRemoteMs) absorbRemote(remote);
       if (!isCurrent()) return;
       await assertCurrentAccount(userId);
       db.ownerId = userId;
@@ -2351,11 +2368,11 @@
     const userId = user.id;
     try {
       // Un cont nou începe curat și în cloud; conturile existente citesc doar propriul UID.
-      if (!sync.forceReset) {
-        const remote = await readRemote(userId);
-        if (sync.epoch !== epoch || sync.user?.id !== userId || !sync.ready) return;
-        if (remote) absorbRemote(remote);
-      }
+      // Sincronizarea citește mereu doar rândul UID-ului autentificat; un cont nou fără
+      // istoric în cloud va primi null, iar istoricul existent nu va fi suprascris accidental.
+      const remote = await readRemote(userId);
+      if (sync.epoch !== epoch || sync.user?.id !== userId || !sync.ready) return;
+      if (remote) absorbRemote(remote);
       await pushRemote();
     } catch (err) {
       if (sync.epoch !== epoch || sync.user?.id !== userId || !sync.ready) return;
