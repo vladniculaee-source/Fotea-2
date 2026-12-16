@@ -466,6 +466,45 @@
       background: var(--panel); color: var(--text); font-weight: 650; box-shadow: var(--shadow);
     }
 
+    /* Tutorial de început */
+    .tutorial-overlay {
+      position: fixed; inset: 0; z-index: 1200; display: grid; place-items: center;
+      padding: 18px; background: rgba(18, 12, 22, .68); backdrop-filter: blur(5px);
+    }
+    .tutorial-card {
+      width: min(100%, 480px); max-height: min(88dvh, 680px); overflow: auto;
+      padding: 22px; border-radius: 22px; background: var(--panel); color: var(--text);
+      box-shadow: var(--shadow-lg);
+    }
+    .tutorial-top, .tutorial-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .tutorial-brand { display: flex; align-items: center; gap: 9px; font-weight: 850; letter-spacing: -.3px; }
+    .tutorial-brand-mark {
+      display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px;
+      color: #fff; background: var(--brand); font-size: 19px;
+    }
+    .tutorial-close {
+      width: 38px; min-height: 38px; border: 0; border-radius: 11px;
+      background: var(--panel2); color: var(--muted); font-size: 22px;
+    }
+    .tutorial-progress { height: 6px; margin: 18px 0 22px; border-radius: 99px; overflow: hidden; background: var(--panel2); }
+    .tutorial-progress i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--brand); transition: width .2s ease; }
+    .tutorial-step-icon {
+      display: grid; place-items: center; width: 58px; height: 58px; margin-bottom: 14px;
+      border-radius: 17px; background: var(--accent-soft); color: var(--accent-text); font-size: 28px;
+    }
+    .tutorial-kicker { color: var(--accent-text); font-size: 11px; font-weight: 800; letter-spacing: .09em; }
+    .tutorial-card h2 { margin: 6px 0 9px; font-size: clamp(23px, 5vw, 29px); line-height: 1.15; letter-spacing: -.7px; }
+    .tutorial-card p { margin: 0; color: var(--muted); line-height: 1.55; }
+    .tutorial-tip { margin-top: 18px; padding: 13px 14px; border: 1px solid var(--line); border-radius: 13px; background: var(--panel2); font-size: 13px; }
+    .tutorial-tip b { display: block; margin-bottom: 3px; color: var(--accent-text); }
+    .tutorial-footer { margin-top: 22px; }
+    .tutorial-footer .btn { min-width: 112px; }
+    .tutorial-footnote { margin-top: 12px !important; text-align: center; font-size: 11px; }
+    @media (max-width: 430px) {
+      .tutorial-card { padding: 18px; border-radius: 19px; }
+      .tutorial-footer .btn { min-width: 0; }
+    }
+
     /* =========================================================
        9. ECRAN AUTENTIFICARE
        ========================================================= */
@@ -638,6 +677,26 @@
     <nav class="mobilebar" id="mobileNav"></nav>
   </div>
 
+  <div id="tutorialOverlay" class="tutorial-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="tutorialTitle">
+    <section class="tutorial-card">
+      <div class="tutorial-top">
+        <div class="tutorial-brand"><span class="tutorial-brand-mark">F</span><span>Fotea · Ghid rapid</span></div>
+        <button class="tutorial-close" type="button" data-action="tutorialSkip" aria-label="Închide tutorialul">×</button>
+      </div>
+      <div class="tutorial-progress"><i id="tutorialProgress"></i></div>
+      <div class="tutorial-step-icon" id="tutorialIcon">👋</div>
+      <div class="tutorial-kicker" id="tutorialKicker">BUN VENIT</div>
+      <h2 id="tutorialTitle">Bine ai venit în Fotea!</h2>
+      <p id="tutorialText"></p>
+      <div class="tutorial-tip"><b>De reținut</b><span id="tutorialTip"></span></div>
+      <div class="tutorial-footer">
+        <button class="btn" id="tutorialBackBtn" type="button" data-action="tutorialBack">Înapoi</button>
+        <button class="btn primary" id="tutorialNextBtn" type="button" data-action="tutorialNext">Continuă</button>
+      </div>
+      <p class="tutorial-footnote">Poți relua tutorialul oricând din „Mai mult” → „Tutorial Fotea”.</p>
+    </section>
+  </div>
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
   'use strict';
@@ -651,6 +710,7 @@
   const STORAGE_KEY = 'bolt-manager-v1'; // păstrat pentru a nu pierde datele existente
   const RESET_VERSION = 1;
   const START_DATE = '2026-12-14';
+  const TUTORIAL_RELEASE_AT = Date.parse('2026-12-16T19:14:00Z');
 
   const DEFAULT_SETTINGS = {
     car: 'Dacia Logan',
@@ -1099,7 +1159,60 @@
       ${pageHead('Mai mult', 'Toate secțiunile aplicației')}
       <div class="morelist">
         ${PAGES.filter(p => !p.mobile).map(p => `<button type="button" data-go="${p.id}">${icon(p.icon)}${p.title}</button>`).join('')}
+        <button type="button" data-action="openTutorial">❔ Tutorial Fotea</button>
       </div>`;
+  }
+
+  const TUTORIAL_STEPS = [
+    { icon: '👋', kicker: 'BUN VENIT', title: 'Bine ai venit în Fotea!', text: 'Fotea te ajută să ții într-un singur loc evidența activității, cheltuielilor și profitului mașinii tale.', tip: 'Completezi câteva informații, iar aplicația face calculele pentru tine.' },
+    { icon: '🚗', kicker: 'PASUL 1', title: 'Configurează mașina', text: 'În Setări introduci mașina, chiria, cartea de muncă, contabilitatea și comisionul flotei.', tip: 'Cheltuielile fixe se calculează automat. Nu trebuie să le introduci în fiecare seară.' },
+    { icon: '🧾', kicker: 'PASUL 2', title: 'Adaugă activitatea zilnică', text: 'Introdu venitul net afișat de Bolt, orele lucrate, kilometrii parcurși, bonusurile și bacșișurile.', tip: 'Venitul introdus este cel rămas după comisionul Bolt. Fotea calculează separat comisionul flotei.' },
+    { icon: '⛽', kicker: 'PASUL 3', title: 'Înregistrează alimentările', text: 'Adaugă separat alimentările GPL și benzină, cu litrii și suma plătită.', tip: 'Totalul alimentării se calculează automat când completezi litrii și prețul pe litru.' },
+    { icon: '🛣️', kicker: 'PASUL 4', title: 'Completează kilometrajul', text: 'Seara, trece valoarea de pe bord în secțiunea Mașina mea.', tip: 'Dacă lași necompletat câmpul „Km parcurși”, Fotea îi calculează din diferența dintre citiri.' },
+    { icon: '☑️', kicker: 'PASUL 5', title: 'Folosește checklistul de seară', text: 'Pe Dashboard găsești checklistul zilnic. Verifică veniturile, orele, kilometrajul, alimentările și cheltuielile.', tip: 'La elementele opționale poți apăsa „N-am avut” dacă nu ai avut bonusuri, bacșișuri sau alimentări.' },
+    { icon: '📊', kicker: 'PASUL 6', title: 'Vezi profitul și rapoartele', text: 'Fotea scade comisionul flotei, combustibilul, chiria, taxele și celelalte cheltuieli pentru a estima profitul.', tip: 'Din Rapoarte poți verifica situația săptămânală sau lunară și exporta datele în PDF ori Excel.' }
+  ];
+
+  let tutorialStep = 0;
+
+  function renderTutorial() {
+    const step = TUTORIAL_STEPS[tutorialStep];
+    document.getElementById('tutorialIcon').textContent = step.icon;
+    document.getElementById('tutorialKicker').textContent = step.kicker;
+    document.getElementById('tutorialTitle').textContent = step.title;
+    document.getElementById('tutorialText').textContent = step.text;
+    document.getElementById('tutorialTip').textContent = step.tip;
+    document.getElementById('tutorialProgress').style.width = ((tutorialStep + 1) / TUTORIAL_STEPS.length * 100) + '%';
+    document.getElementById('tutorialBackBtn').disabled = tutorialStep === 0;
+    document.getElementById('tutorialNextBtn').textContent = tutorialStep === TUTORIAL_STEPS.length - 1 ? 'Am înțeles' : 'Continuă';
+  }
+
+  function openTutorial() {
+    tutorialStep = 0;
+    renderTutorial();
+    document.getElementById('tutorialOverlay').classList.remove('hidden');
+  }
+
+  async function finishTutorial() {
+    document.getElementById('tutorialOverlay').classList.add('hidden');
+    if (!sync.user) return;
+    try { localStorage.setItem('fotea-tutorial-completed-' + sync.user.id, '1'); } catch {}
+    try {
+      const metadata = { ...(sync.user.user_metadata || {}), fotea_tutorial_completed: true };
+      const { data, error } = await sync.client.auth.updateUser({ data: metadata });
+      if (error) throw error;
+      if (data && data.user) sync.user = data.user;
+    } catch (err) {
+      console.warn('Nu am putut salva confirmarea tutorialului în profil:', err);
+    }
+  }
+
+  function maybeShowTutorial(user) {
+    const createdAt = Date.parse(user.created_at || '') || 0;
+    let completedOnDevice = false;
+    try { completedOnDevice = localStorage.getItem('fotea-tutorial-completed-' + user.id) === '1'; } catch {}
+    const completedInAccount = !!(user.user_metadata && user.user_metadata.fotea_tutorial_completed);
+    if (createdAt >= TUTORIAL_RELEASE_AT && !completedInAccount && !completedOnDevice) openTutorial();
   }
 
   function printWeek(r) {
@@ -1965,6 +2078,7 @@
     sync.ready = true;
     showGate(false);
     render(); // actualizează și avatarul din antet
+    maybeShowTutorial(user);
     await pushRemote();
   }
 
@@ -2037,6 +2151,13 @@
 
   const ACTIONS = {
     toggleTheme() { db.theme = db.theme === 'dark' ? 'light' : 'dark'; save(); render(); },
+    openTutorial,
+    tutorialBack() { if (tutorialStep > 0) { tutorialStep--; renderTutorial(); } },
+    tutorialNext() {
+      if (tutorialStep >= TUTORIAL_STEPS.length - 1) finishTutorial();
+      else { tutorialStep++; renderTutorial(); }
+    },
+    tutorialSkip() { finishTutorial(); },
     toggleExport() {
       const menu = document.getElementById('exportMenu');
       const open = menu.classList.toggle('hidden') === false;
@@ -2139,7 +2260,7 @@
       e.preventDefault();
       ACTIONS[e.target.dataset.action]?.(e.target);
     }
-    if (e.key === 'Escape') closeExportMenu();
+    if (e.key === 'Escape') { closeExportMenu(); if (!document.getElementById('tutorialOverlay').classList.contains('hidden')) finishTutorial(); }
   });
 
   document.addEventListener('submit', e => {
