@@ -838,7 +838,10 @@
       (Date.now() - createdAt) < FRESH_ACCOUNT_WINDOW_MS;
     const pendingFreshStart = localStorage.getItem(freshKey) === '1';
     const wasInitialized = localStorage.getItem(initializedKey) === '1';
-    const shouldStartFresh = forceFresh || pendingFreshStart || (!wasInitialized && accountIsNew);
+    const legacyOwner = localStorage.getItem(LEGACY_OWNER_KEY);
+    const isLegacyDataOwner = legacyOwner === userId;
+    const shouldStartFresh = forceFresh || pendingFreshStart ||
+      (!wasInitialized && accountIsNew && !isLegacyDataOwner);
 
     let nextState;
     try {
