@@ -696,20 +696,14 @@
     engine: '1.0 benzină + GPL',
     fleet: 'GLE PERFORMANCE SRL',
     rent: 600,
-    rentStart: START_DATE,
-    rentFirstPeriodEnd: '2026-12-13',
-    rentFirstPeriodAmount: 0,
-    workbookFirstPeriodAmount: 0,
-    accountingFirstPeriodAmount: 0,
-    workbookStart: START_DATE,
+    costsStart: START_DATE,
     workbookWeekly: 430,
     accountingWeekly: 25,
     fleetRate: 10
   };
 
   const NUMERIC_SETTINGS = [
-    'year', 'rent', 'rentFirstPeriodAmount', 'workbookFirstPeriodAmount',
-    'accountingFirstPeriodAmount', 'workbookWeekly', 'accountingWeekly', 'fleetRate'
+    'year', 'rent', 'workbookWeekly', 'accountingWeekly', 'fleetRate'
   ];
 
   const LIST_KEYS = ['days', 'fuel', 'expenses', 'docs', 'odometer'];
@@ -728,10 +722,8 @@
     const state = emptyState();
     const start = today();
     state.settings = {
-      car: '', year: '', engine: '', fleet: '', rent: 0,
-      rentStart: start, rentFirstPeriodEnd: start, rentFirstPeriodAmount: 0,
-      workbookFirstPeriodAmount: 0, accountingFirstPeriodAmount: 0,
-      workbookStart: start, workbookWeekly: 0, accountingWeekly: 0, fleetRate: 0
+      car: '', year: '', engine: '', fleet: '',
+      rent: 0, costsStart: start, workbookWeekly: 0, accountingWeekly: 0, fleetRate: 0
     };
     return state;
   };
@@ -791,7 +783,20 @@
      ========================================================= */
   function normalize(raw) {
     const src = raw && typeof raw === 'object' ? raw : {};
-    const out = { ...emptyState(), ...src, settings: { ...DEFAULT_SETTINGS, ...(src.settings || {}) } };
+    const sourceSettings = src.settings || {};
+    const out = { ...emptyState(), ...src, settings: { ...DEFAULT_SETTINGS, ...sourceSettings } };
+
+    // Migrare automată din vechile câmpuri separate la o singură dată de început.
+    if (!sourceSettings.costsStart) {
+      const legacyDates = [sourceSettings.rentStart, sourceSettings.workbookStart]
+        .filter(value => typeof value === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(value))
+        .sort();
+      out.settings.costsStart = legacyDates[0] || DEFAULT_SETTINGS.costsStart;
+    }
+    ['rentStart', 'rentFirstPeriodEnd', 'rentFirstPeriodAmount',
+      'workbookFirstPeriodAmount', 'accountingFirstPeriodAmount', 'workbookStart']
+      .forEach(key => { delete out.settings[key]; });
+
     LIST_KEYS.forEach(k => {
       if (!Array.isArray(out[k])) out[k] = [];
       out[k].forEach(x => { if (x && !x.id) x.id = uid(); }); // id unic pentru ștergere
@@ -935,43 +940,21 @@
   /* =========================================================
      4. CALCULE
      ========================================================= */
-  // Cost cu o primă perioadă fixă + tarif săptămânal alocat proporțional pe zile.
-  function chargeBetween(start, end, { from, firstEnd, firstAmount, regularFrom, weekly }) {
-    if (!start || !end || end < start) return 0;
-    let amount = 0;
-
-    const firstDays = daysBetweenInclusive(from, firstEnd);
-    const overlap = daysBetweenInclusive(maxDate(start, from), minDate(end, firstEnd));
-    if (firstDays > 0 && overlap > 0) {
-      amount += overlap === firstDays ? firstAmount : firstAmount * overlap / firstDays;
-    }
-
-    const regularDays = daysBetweenInclusive(maxDate(start, regularFrom), end);
-    if (regularDays > 0) amount += regularDays * weekly / 7;
-
-    return round2(amount);
+  // Împarte costul săptămânal la 7 și îl alocă automat fiecărei zile de la data aleasă.
+  function recurringChargeBetween(start, end, costsStart, weeklyAmount) {
+    if (!start || !end || end < start || !costsStart || end < costsStart) return 0;
+    const firstChargedDay = maxDate(start, costsStart);
+    const chargedDays = daysBetweenInclusive(firstChargedDay, end);
+    return round2(chargedDays * num(weeklyAmount) / 7);
   }
 
   function rentBetween(start, end) {
-    const s = db.settings;
-    return chargeBetween(start, end, {
-      from: s.rentStart,
-      firstEnd: s.rentFirstPeriodEnd,
-      firstAmount: num(s.rentFirstPeriodAmount),
-      regularFrom: addDays(s.rentFirstPeriodEnd, 1),
-      weekly: num(s.rent)
-    });
+    return recurringChargeBetween(start, end, db.settings.costsStart, db.settings.rent);
   }
 
   function weeklyChargesBetween(start, end) {
     const s = db.settings;
-    return chargeBetween(start, end, {
-      from: s.rentStart,
-      firstEnd: s.rentFirstPeriodEnd,
-      firstAmount: num(s.workbookFirstPeriodAmount) + num(s.accountingFirstPeriodAmount),
-      regularFrom: maxDate(s.workbookStart, addDays(s.rentFirstPeriodEnd, 1)),
-      weekly: num(s.workbookWeekly) + num(s.accountingWeekly)
-    });
+    return recurringChargeBetween(start, end, s.costsStart, num(s.workbookWeekly) + num(s.accountingWeekly));
   }
 
   // Sumar pentru o perioadă (fără argumente = tot istoricul, costuri fixe până azi).
@@ -982,7 +965,7 @@
     const expenses = db.expenses.filter(inRange);
     const odometer = db.odometer.filter(inRange);
 
-    const periodStart = start || db.settings.rentStart;
+    const periodStart = start || db.settings.costsStart;
     const periodEnd = end || today();
 
     const revenue = total(days, 'gross');
@@ -1276,7 +1259,7 @@
         ${card('Venituri', money(s.revenue), 'Total înregistrat', '', 'daily')}
         ${card('Cheltuieli', money(s.costs), 'Flotă, combustibil, chirie, taxe', '', 'reports')}
         ${card('Kilometri', s.km.toLocaleString('ro-RO') + ' km', 'Din activitatea zilnică', '', 'car')}
-        ${card('Chirie săptămânală', money(db.settings.rent), 'Din ' + longDate(db.settings.rentStart), '', 'settings')}
+        ${card('Costuri fixe/săptămână', money(num(db.settings.rent) + num(db.settings.workbookWeekly) + num(db.settings.accountingWeekly)), 'Calcul automat pe zi din ' + longDate(db.settings.costsStart), '', 'car')}
       </div>
 
       <div class="two section">
@@ -1525,12 +1508,26 @@
     const items = [...db.odometer].reverse();
     const rows = items.map(x => [x.date, num(x.value).toLocaleString('ro-RO'), dash(x.km), x.notes || '—']);
     return `
-      ${pageHead('Mașina mea', 'Introdu kilometrajul din bord în fiecare seară')}
+      ${pageHead('Mașina mea', 'Datele mașinii, costurile fixe și kilometrajul tău')}
       <div class="grid">
-        ${card('Mașină', esc(db.settings.car), 'An ' + esc(db.settings.year))}
-        ${card('Motorizare', esc(db.settings.engine), '')}
-        ${card('Chirie', money(db.settings.rent), 'Săptămânal', '', 'settings')}
+        ${card('Mașină', esc(db.settings.car || 'Nespecificată'), 'An ' + esc(db.settings.year || '—'))}
+        ${card('Motorizare', esc(db.settings.engine || 'Nespecificată'), '')}
+        ${card('Costuri fixe/zi', money((num(db.settings.rent) + num(db.settings.workbookWeekly) + num(db.settings.accountingWeekly)) / 7), 'Chirie + carte de muncă + contabilitate')}
         ${card('Kilometraj actual', last ? num(last.value).toLocaleString('ro-RO') + ' km' : 'Neînregistrat', last ? 'Ultima citire: ' + esc(last.date) : 'Adaugă prima citire')}
+      </div>
+      <div class="card section">
+        <h3>Cheltuieli fixe</h3>
+        <p class="muted">Introdu sumele pe săptămână și data de început. Fotea le împarte automat la 7 și calculează cheltuiala pentru fiecare zi.</p>
+        <form id="fixedCostsForm">
+          <div class="formgrid">
+            <div class="field"><label>Chirie (lei/săptămână)</label><input name="rent" type="number" min="0" step="0.01" value="${esc(db.settings.rent)}" required></div>
+            <div class="field"><label>Carte de muncă (lei/săptămână)</label><input name="workbookWeekly" type="number" min="0" step="0.01" value="${esc(db.settings.workbookWeekly)}" required></div>
+            <div class="field"><label>Contabilitate (lei/săptămână)</label><input name="accountingWeekly" type="number" min="0" step="0.01" value="${esc(db.settings.accountingWeekly)}" required></div>
+            <div class="field"><label>Începe calculul din data</label><input name="costsStart" type="date" value="${esc(db.settings.costsStart || today())}" required></div>
+            <div class="notice wide" id="dailyFixedCostPreview">Cost fix total pe zi: <b>${money((num(db.settings.rent) + num(db.settings.workbookWeekly) + num(db.settings.accountingWeekly)) / 7)}</b>. Calculul începe la ${longDate(db.settings.costsStart)}.</div>
+          </div>
+          <div class="formactions"><button class="btn primary" type="submit">Salvează cheltuielile</button></div>
+        </form>
       </div>
       <div class="card section">
         <h3>Citire kilometraj de seară</h3>
@@ -1562,8 +1559,8 @@
         ${card('Comision flotă', money(s.fleet), st.fleetRate + '% din venit')}
         ${card('Combustibil', money(s.fuelCost), 'GPL + benzină', '', 'fuel')}
         ${card('Alte cheltuieli', money(s.other), 'Introduse manual', '', 'expenses')}
-        ${card('Chirie acumulată', money(s.rent), 'Din ' + longDate(st.rentStart), '', 'settings')}
-        ${card('Carte de muncă + contabil', money(s.charges), `${money(weeklyCharges)}/săptămână din ${longDate(st.workbookStart)}`, '', 'settings')}
+        ${card('Chirie acumulată', money(s.rent), 'Din ' + longDate(st.costsStart), '', 'car')}
+        ${card('Carte de muncă + contabil', money(s.charges), `${money(weeklyCharges)}/săptămână din ${longDate(st.costsStart)}`, '', 'car')}
         ${card('Profit estimat', money(s.profit), 'Înainte de taxe personale', 'green')}
         ${card('Ore înregistrate', s.hours.toFixed(1) + ' h', s.hours ? money(s.profit / s.hours) + ' / oră' : '')}
       </div>
@@ -1637,21 +1634,6 @@
             ${field('Motorizare', 'engine')}
             ${field('Flotă', 'fleet')}
             ${field('Comision flotă (%)', 'fleetRate', 'number', 'step="0.1"')}
-            ${field('Chirie (lei/săptămână)', 'rent', 'number', 'step="0.01"')}
-            ${field('Data de început a chiriei', 'rentStart', 'date')}
-            ${field('Sfârșit primă perioadă', 'rentFirstPeriodEnd', 'date')}
-            ${field('Chirie primă perioadă (lei)', 'rentFirstPeriodAmount', 'number', 'step="0.01"')}
-            ${field('Carte de muncă primă perioadă (lei)', 'workbookFirstPeriodAmount', 'number', 'step="0.01"')}
-            ${field('Contabilitate primă perioadă (lei)', 'accountingFirstPeriodAmount', 'number', 'step="0.01"')}
-            ${field('Început carte de muncă + contabilitate', 'workbookStart', 'date')}
-            ${field('Carte de muncă (lei/săptămână)', 'workbookWeekly', 'number', 'step="0.01"')}
-            ${field('Contabilitate (lei/săptămână)', 'accountingWeekly', 'number', 'step="0.01"')}
-            <div class="notice wide">
-              Prima perioadă (${esc(s.rentStart)} – ${esc(s.rentFirstPeriodEnd)}): chirie ${money(s.rentFirstPeriodAmount)},
-              carte de muncă ${money(s.workbookFirstPeriodAmount)}, contabilitate ${money(s.accountingFirstPeriodAmount)}.
-              Din ${esc(s.workbookStart)}: chirie ${money(s.rent)} + carte de muncă ${money(s.workbookWeekly)} + contabilitate ${money(s.accountingWeekly)} pe săptămână.
-              Costurile recurente sunt alocate proporțional pe zile.
-            </div>
           </div>
           <div class="formactions"><button class="btn primary" type="submit">Salvează setările</button></div>
         </form>
@@ -1832,11 +1814,20 @@
 
     settingsForm(form, x) {
       const next = { ...db.settings, ...x };
-      NUMERIC_SETTINGS.forEach(k => { next[k] = num(x[k]); });
-      next.rentStart ||= DEFAULT_SETTINGS.rentStart;
-      next.rentFirstPeriodEnd ||= DEFAULT_SETTINGS.rentFirstPeriodEnd;
-      next.workbookStart ||= DEFAULT_SETTINGS.workbookStart;
+      NUMERIC_SETTINGS.forEach(k => { if (x[k] !== undefined) next[k] = num(x[k]); });
       db.settings = next;
+      db.settingsAt = Date.now();
+      commit();
+    },
+
+    fixedCostsForm(form, x) {
+      db.settings = {
+        ...db.settings,
+        rent: num(x.rent),
+        workbookWeekly: num(x.workbookWeekly),
+        accountingWeekly: num(x.accountingWeekly),
+        costsStart: x.costsStart || today()
+      };
       db.settingsAt = Date.now();
       commit();
     },
@@ -2387,6 +2378,16 @@
   // Calcul automat total alimentare
   document.addEventListener('input', e => {
     const form = e.target.form;
+    if (form?.id === 'fixedCostsForm' && ['rent', 'workbookWeekly', 'accountingWeekly'].includes(e.target.name)) {
+      const totalPerDay = (
+        num(form.elements.rent.value) +
+        num(form.elements.workbookWeekly.value) +
+        num(form.elements.accountingWeekly.value)
+      ) / 7;
+      const preview = document.getElementById('dailyFixedCostPreview');
+      if (preview) preview.innerHTML = `Cost fix total pe zi: <b>${money(totalPerDay)}</b>. Fotea calculează automat începând cu data aleasă.`;
+      return;
+    }
     if (!form || form.id !== 'fuelForm' || !['liters', 'price'].includes(e.target.name)) return;
     form.elements.cost.value = (num(form.elements.liters.value) * num(form.elements.price.value)).toFixed(2);
   });
