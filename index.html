@@ -648,6 +648,7 @@
   const SUPABASE_URL = 'https://gybpsgvqbpstvjeyrvrf.supabase.co';
   const SUPABASE_KEY = 'sb_publishable_jnpEULbxFybH_UwyJaocAg_AClDl2Mk';
   const SYNC_TABLE = 'fotea_state';
+  const AUTH_REDIRECT_URL = 'https://fotea-ten.vercel.app';
   const STORAGE_KEY = 'bolt-manager-v1'; // păstrat pentru a nu pierde datele existente
   const LEGACY_OWNER_KEY = `${STORAGE_KEY}:legacy-owner`;
   const RESET_VERSION = 1;
@@ -776,6 +777,7 @@
   let activeStorageKey = STORAGE_KEY;
 
   function writeLocal() {
+    if (!activeStorageKey) return false;
     try {
       localStorage.setItem(activeStorageKey, JSON.stringify(db));
       return true;
@@ -2085,7 +2087,7 @@
           const { data, error } = await sync.client.auth.signUp({
             email,
             password,
-            options: { emailRedirectTo: window.location.origin }
+            options: { emailRedirectTo: AUTH_REDIRECT_URL }
           });
           if (error) throw error;
           if (data.session) await finishLogin(data.user);
