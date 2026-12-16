@@ -2039,12 +2039,16 @@
     showGate(false);
     render(); // autentificarea nu depinde de disponibilitatea temporară a sincronizării
 
+    const epoch = sync.epoch;
+    const userId = user.id;
     try {
       // Combină datele locale ale acestui cont cu cele salvate în cloud.
-      const remote = await readRemote();
+      const remote = await readRemote(userId);
+      if (sync.epoch !== epoch || sync.user?.id !== userId || !sync.ready) return;
       if (remote) absorbRemote(remote);
       await pushRemote();
     } catch (err) {
+      if (sync.epoch !== epoch || sync.user?.id !== userId || !sync.ready) return;
       console.error('Fotea initial sync:', err);
       setStatus('Conectat · sincronizare în așteptare');
       authMessage('Ești conectat. Datele rămân salvate pe acest dispozitiv, iar sincronizarea cloud va fi reîncercată automat.');
