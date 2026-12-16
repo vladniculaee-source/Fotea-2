@@ -1933,15 +1933,16 @@
   /* =========================================================
      10. SINCRONIZARE (Supabase)
      ========================================================= */
-  const sync = { client: null, user: null, ready: false, timer: null, busy: false, pending: false, lastRemoteMs: 0, retry: null };
+  const sync = { client: null, user: null, ready: false, timer: null, busy: false, pending: false, lastRemoteMs: 0, retry: null, epoch: 0 };
   const timeMs = t => (t ? new Date(t).getTime() || 0 : 0);
 
   function setStatus(text) { document.getElementById('syncStatus').textContent = text; }
   function authMessage(text) { document.getElementById('authMessage').textContent = text; }
   function showGate(show) { document.getElementById('authGate').classList.toggle('hidden', !show); }
 
-  async function readRemote() {
-    const { data, error } = await sync.client.from(SYNC_TABLE).select('payload, updated_at').eq('user_id', sync.user.id).maybeSingle();
+  async function readRemote(userId = sync.user?.id) {
+    if (!userId) throw new Error('Nu există un cont conectat pentru sincronizare.');
+    const { data, error } = await sync.client.from(SYNC_TABLE).select('payload, updated_at').eq('user_id', userId).maybeSingle();
     if (error) throw error;
     return data && data.payload && data.payload.resetVersion === RESET_VERSION ? data : null;
   }
@@ -1963,43 +1964,56 @@
   async function pushRemote() {
     if (!sync.ready || !sync.user) return;
     if (sync.busy) { sync.pending = true; return; }
+    const epoch = sync.epoch;
+    const userId = sync.user.id;
+    const isCurrent = () => sync.epoch === epoch && sync.ready && sync.user?.id === userId;
     sync.busy = true;
     sync.pending = false;
     clearTimeout(sync.retry);
     try {
-      const remote = await readRemote();
+      const remote = await readRemote(userId);
+      if (!isCurrent()) return;
       if (remote && timeMs(remote.updated_at) !== sync.lastRemoteMs) absorbRemote(remote);
+      const payload = JSON.parse(JSON.stringify(db));
       const updatedAt = new Date().toISOString();
       const { error } = await sync.client.from(SYNC_TABLE).upsert(
-        { user_id: sync.user.id, payload: db, updated_at: updatedAt },
+        { user_id: userId, payload, updated_at: updatedAt },
         { onConflict: 'user_id' }
       );
       if (error) throw error;
-      const saved = await readRemote();
+      if (!isCurrent()) return;
+      const saved = await readRemote(userId);
+      if (!isCurrent()) return;
       sync.lastRemoteMs = saved ? timeMs(saved.updated_at) : timeMs(updatedAt);
       setStatus('Sincronizat');
     } catch (err) {
+      if (!isCurrent()) return;
       console.error('Fotea sync:', err);
-      setStatus('Nesincronizat – reîncerc');
+      setStatus('Conectat · sincronizare în așteptare');
       sync.retry = setTimeout(pushRemote, 15000);
     } finally {
-      sync.busy = false;
-      if (sync.pending) pushRemote();
+      if (sync.epoch === epoch) {
+        sync.busy = false;
+        if (sync.pending) pushRemote();
+      }
     }
   }
 
   // La revenirea în aplicație: verifică dacă celălalt dispozitiv a salvat ceva nou.
   async function pullRemote() {
     if (!sync.ready || !sync.user || sync.busy) return;
+    const epoch = sync.epoch;
+    const userId = sync.user.id;
     try {
-      const remote = await readRemote();
+      const remote = await readRemote(userId);
+      if (sync.epoch !== epoch || sync.user?.id !== userId || !sync.ready) return;
       if (!remote || timeMs(remote.updated_at) === sync.lastRemoteMs) return;
       const remoteSig = dataSignature(normalize(remote.payload));
       absorbRemote(remote);
       if (dataSignature(db) !== remoteSig) save(); // avem aici ceva ce lipsește din cont
       else setStatus('Sincronizat');
     } catch (err) {
-      console.error('Fotea pull:', err);
+      if (sync.epoch === epoch && sync.user?.id === userId) console.error('Fotea pull:', err);
     }
   }
 
@@ -2007,6 +2021,11 @@
     if (!user?.id) throw new Error('Contul a fost autentificat, dar nu am primit datele utilizatorului.');
 
     if (sync.user?.id !== user.id) {
+      sync.epoch++;
+      sync.busy = false;
+      sync.pending = false;
+      clearTimeout(sync.timer);
+      clearTimeout(sync.retry);
       sync.user = user;
       activateUserStorage(user);
     } else {
@@ -2078,13 +2097,15 @@
 
       sync.client.auth.onAuthStateChange(event => {
         if (event === 'SIGNED_OUT') {
+          sync.epoch++;
           sync.ready = false;
           sync.user = null;
           sync.lastRemoteMs = 0;
+          sync.busy = false;
           sync.pending = false;
           clearTimeout(sync.timer);
           clearTimeout(sync.retry);
-          activeStorageKey = STORAGE_KEY;
+          activeStorageKey = null;
           db = normalize(null); // nu lăsăm datele contului anterior în memoria aplicației
           showGate(true);
           setStatus('Deconectat');
@@ -2094,7 +2115,13 @@
 
       const { data: { session } } = await sync.client.auth.getSession();
       if (session?.user) await finishLogin(session.user);
-      else setStatus('Autentificare necesară');
+      else {
+        activeStorageKey = null;
+        db = normalize(null);
+        showGate(true);
+        setStatus('Autentificare necesară');
+        render();
+      }
     } catch (err) {
       console.error(err);
       authMessage('Conectarea nu este încă disponibilă: ' + (err.message || err));
