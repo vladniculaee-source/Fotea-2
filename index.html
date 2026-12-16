@@ -698,6 +698,7 @@
           </div>
           <button class="btn primary" type="submit" id="signInBtn">Intră în cont</button>
         </form>
+        <button class="btn" type="button" id="resendConfirmBtn">Retrimite emailul de confirmare</button>
         <button class="btn" type="button" id="showSignUpBtn">Creează cont nou</button>
       </section>
 
@@ -773,7 +774,8 @@
   const SUPABASE_URL = 'https://gybpsgvqbpstvjeyrvrf.supabase.co';
   const SUPABASE_KEY = 'sb_publishable_jnpEULbxFybH_UwyJaocAg_AClDl2Mk';
   const SYNC_TABLE = 'fotea_state';
-  const AUTH_REDIRECT_URL = window.location.origin;
+  // Linkurile de confirmare trebuie să se întoarcă mereu în aplicația publică, nu în localhost.
+  const AUTH_REDIRECT_URL = 'https://fotea-ten.vercel.app';
   const STORAGE_KEY = 'bolt-manager-v1';
   const LEGACY_OWNER_KEY = `${STORAGE_KEY}:legacy-owner`;
   const ACCOUNT_INIT_PREFIX = `${STORAGE_KEY}:initialized:`;
@@ -2229,6 +2231,18 @@
 
   function setStatus(text) { document.getElementById('syncStatus').textContent = text; }
   function authMessage(text) { document.getElementById('authMessage').textContent = text; }
+  function readAuthRedirectError() {
+    const params = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    const code = params.get('error_code');
+    const error = params.get('error');
+    if (!code && !error) return '';
+    const description = params.get('error_description');
+    const message = code === 'otp_expired'
+      ? 'Linkul de confirmare a expirat sau a fost deja folosit. Introdu emailul în câmp și apasă „Retrimite emailul de confirmare”.'
+      : 'Autentificarea nu a reușit: ' + (description || code || error);
+    window.history.replaceState(null, document.title, window.location.pathname + window.location.search);
+    return message;
+  }
   function showGate(show) { document.getElementById('authGate').classList.toggle('hidden', !show); }
   function showAuthView(view) {
     const signUp = view === 'signup';
@@ -2391,6 +2405,7 @@
       sync.client = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
         auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
       });
+      const authRedirectError = readAuthRedirectError();
 
       document.getElementById('authForm').addEventListener('submit', async e => {
         e.preventDefault();
@@ -2405,6 +2420,31 @@
           await finishLogin(data.user);
         } catch (err) {
           authMessage(err.message || 'Nu am putut intra în cont.');
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      document.getElementById('resendConfirmBtn').addEventListener('click', async () => {
+        const email = document.getElementById('authEmail').value.trim();
+        const btn = document.getElementById('resendConfirmBtn');
+        if (!email) {
+          authMessage('Introdu adresa de email în câmpul de mai sus, apoi apasă din nou.');
+          document.getElementById('authEmail').focus();
+          return;
+        }
+        btn.disabled = true;
+        authMessage('Se retrimite emailul de confirmare…');
+        try {
+          const { error } = await sync.client.auth.resend({
+            type: 'signup',
+            email,
+            options: { emailRedirectTo: AUTH_REDIRECT_URL }
+          });
+          if (error) throw error;
+          authMessage('Am retrimis emailul de confirmare. Deschide cel mai recent mesaj primit și verifică și folderul Spam.');
+        } catch (err) {
+          authMessage(err.message || 'Nu am putut retrimite emailul de confirmare.');
         } finally {
           btn.disabled = false;
         }
@@ -2478,6 +2518,7 @@
         showGate(true);
         setStatus('Autentificare necesară');
         render();
+        if (authRedirectError) authMessage(authRedirectError);
       }
     } catch (err) {
       console.error(err);
