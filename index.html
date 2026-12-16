@@ -723,6 +723,19 @@
     profile: { photo: '', name: '' } // poza de profil (redimensionată) și numele afișat
   });
 
+  // Setări neutre pentru conturile noi; nu includ mașina, flota sau costurile contului principal.
+  const newAccountState = () => {
+    const state = emptyState();
+    const start = today();
+    state.settings = {
+      car: '', year: '', engine: '', fleet: '', rent: 0,
+      rentStart: start, rentFirstPeriodEnd: start, rentFirstPeriodAmount: 0,
+      workbookFirstPeriodAmount: 0, accountingFirstPeriodAmount: 0,
+      workbookStart: start, workbookWeekly: 0, accountingWeekly: 0, fleetRate: 0
+    };
+    return state;
+  };
+
   /* =========================================================
      2. UTILITARE
      ========================================================= */
@@ -847,18 +860,18 @@
     try {
       if (shouldStartFresh) {
         // Un cont nou pornește gol. Nu moștenește datele locale sau cloud ale altui cont.
-        nextState = emptyState();
+        nextState = newAccountState();
         nextState.resetVersion = RESET_VERSION;
         nextState.seedDone = true;
         localStorage.setItem(freshKey, '1');
         sync.forceReset = true;
       } else {
         const saved = localStorage.getItem(userKey);
-        nextState = saved ? normalize(JSON.parse(saved)) : emptyState();
+        nextState = saved ? normalize(JSON.parse(saved)) : newAccountState();
         nextState.resetVersion = RESET_VERSION;
         nextState.seedDone = true;
         if (nextState.ownerId && nextState.ownerId !== userId) {
-          nextState = emptyState();
+          nextState = newAccountState();
           nextState.resetVersion = RESET_VERSION;
           nextState.seedDone = true;
           sync.forceReset = true;
@@ -867,7 +880,7 @@
       }
     } catch (err) {
       console.error('Nu am putut încărca datele locale ale contului:', err);
-      nextState = emptyState();
+      nextState = newAccountState();
       nextState.resetVersion = RESET_VERSION;
       nextState.seedDone = true;
       sync.forceReset = true;
