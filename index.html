@@ -431,7 +431,7 @@
     .weekmini small { display: block; color: var(--muted); font-size: 12px; }
     .weekmini strong { font-size: 18px; letter-spacing: -.4px; }
 
-    /* Checklist zilnic */
+    /* Checklist zilnic – grupat pe pagini */
     .checkhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
     .checkhead h3 { margin: 0; }
     .checkdays { display: flex; gap: 6px; }
@@ -441,23 +441,22 @@
     .checkprogress .bar { flex: 1; height: 8px; }
     .checkprogress .bar i { background: #1f9d55; }
     .checkprogress.alldone { color: #1f9d55; font-weight: 700; }
-    .checklist { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
-    .checkitem {
-      display: grid; grid-template-columns: 30px 1fr; gap: 4px 10px; align-items: start;
-      padding: 11px 12px; border-radius: 13px; border: 1px solid;
-    }
-    .checkitem.done { background: rgba(31, 157, 85, .09); border-color: rgba(31, 157, 85, .35); }
-    .checkitem.todo { background: rgba(198, 91, 88, .08); border-color: rgba(198, 91, 88, .4); }
-    .checkitem.skip { background: var(--panel2); border-color: var(--line); }
-    .checkmark { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 900; font-size: 14px; }
-    .done .checkmark { background: #1f9d55; }
-    .todo .checkmark { background: var(--danger); }
-    .skip .checkmark { background: var(--muted); }
-    .checkitem b { display: block; font-size: 14px; }
-    .checkitem .muted { font-size: 12px; }
-    .checkactions { grid-column: 2; display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
-    .checkactions button { min-height: 32px; padding: 4px 10px; border-radius: 9px; font-size: 12px; font-weight: 650; border: 1px solid var(--line); background: var(--panel); color: var(--text); }
-    .checkactions button.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+    .checklist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+    .checkgroup { min-width: 0; padding: 13px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
+    .checkgrouphead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+    .checkgrouphead b { display: block; font-size: 14px; }
+    .checkgrouphead small { display: block; margin-top: 2px; color: var(--muted); font-size: 11px; }
+    .checkgrouphead .pill { white-space: nowrap; flex: none; }
+    .checkgroupitems { display: grid; gap: 2px; }
+    .checkrow { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 7px 0; border-top: 1px solid var(--line); }
+    .checkmark { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 900; font-size: 12px; }
+    .checkrow.done .checkmark { background: #1f9d55; }
+    .checkrow.todo .checkmark { background: var(--danger); }
+    .checkrow.skip .checkmark { background: var(--muted); }
+    .checkrow b { display: block; font-size: 13px; }
+    .checkrow small { display: block; color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
+    .checkrow button { min-height: 28px; padding: 3px 8px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--muted); font-size: 11px; font-weight: 650; white-space: nowrap; }
+    .checkgroupaction { width: 100%; margin-top: 10px; }
     .checknote { margin-top: 10px; font-size: 12px; color: var(--muted); }
     .morelist { display: grid; gap: 8px; }
     .morelist button {
@@ -561,12 +560,11 @@
       .exp-ico { display: inline; font-weight: 800; }
       .exp-txt { display: none; }
       .avatar { width: 38px; height: 38px; }
-      .checkitem { grid-template-columns: 26px 1fr auto; align-items: center; padding: 9px 10px; }
-      .checkmark { width: 24px; height: 24px; font-size: 13px; }
-      .checkitem .muted { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .checkitem > div:nth-child(2) { min-width: 0; }
-      .checkactions { grid-column: 3; margin: 0; flex-wrap: nowrap; }
-      .checkitem.done .checkactions { display: none; }
+      .checkgroup { padding: 11px; }
+      .checkrow { grid-template-columns: 20px minmax(0, 1fr) auto; gap: 7px; }
+      .checkrow small { white-space: normal; }
+      .checkmark { width: 19px; height: 19px; font-size: 11px; }
+      .checkgroupaction { margin-top: 8px; }
       .actions .btn { white-space: nowrap; }
       .brand small { display: block; max-width: 46vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .pagehead .btn { padding: 8px 12px; font-size: 13px; white-space: nowrap; }
@@ -1382,24 +1380,35 @@
     const t = today(), y = addDays(t, -1);
     const dayLabel = date === t ? 'azi' : date === y ? 'ieri' : longDate(date);
     const allDone = ok === count;
-    const rows = items.map(it => {
-      const mark = it.status === 'done' ? '✓' : it.status === 'skip' ? '–' : '✕';
-      const sub = it.status === 'done' ? esc(it.value) : it.status === 'skip' ? 'N-am avut' : 'Lipsește · ' + it.hint;
-      const fuelAttr = it.fuel ? ` data-fuel="${it.fuel}"` : '';
-      let actions = '';
-      if (it.status === 'todo') {
-        actions = `<button type="button" class="primary" data-action="checkAdd" data-page="${it.page}"${fuelAttr}>Adaugă</button>`
-          + (it.optional ? `<button type="button" data-action="checkSkip" data-key="${it.key}">N-am avut</button>` : '');
-      } else if (it.status === 'skip') {
-        actions = `<button type="button" data-action="checkSkip" data-key="${it.key}">Anulează</button>`;
-      } else {
-        actions = `<button type="button" data-action="checkAdd" data-page="${it.page}"${fuelAttr}>Vezi / adaugă</button>`;
-      }
-      return `<div class="checkitem ${it.status}">
-        <span class="checkmark">${mark}</span>
-        <div><b>${it.label}</b><span class="muted">${sub}</span></div>
-        <div class="checkactions">${actions}</div>
-      </div>`;
+    const groups = [
+      { label: 'Activitate zilnică', description: 'Venit, ore, bonusuri, bacșișuri și observații', page: 'daily', button: 'Adaugă activitatea', keys: ['sales', 'hours', 'bonus', 'tips', 'notes'] },
+      { label: 'Kilometraj', description: 'Citirea kilometrilor din bord', page: 'car', button: 'Adaugă kilometrajul', keys: ['odo'] },
+      { label: 'Alimentări', description: 'GPL și benzină în aceeași secțiune', page: 'fuel', button: 'Adaugă alimentare', keys: ['gpl', 'petrol'] },
+      { label: 'Alte cheltuieli', description: 'Spălătorie, parcare sau reparații', page: 'expenses', button: 'Adaugă cheltuieli', keys: ['expenses'] }
+    ];
+    const rows = groups.map(group => {
+      const groupItems = group.keys.map(key => items.find(it => it.key === key)).filter(Boolean);
+      const groupOk = groupItems.filter(it => it.status !== 'todo').length;
+      const details = groupItems.map(it => {
+        const mark = it.status === 'done' ? '✓' : it.status === 'skip' ? '–' : '!';
+        const sub = it.status === 'done' ? esc(it.value) : it.status === 'skip' ? 'Nu a fost cazul' : it.hint;
+        const skipButton = it.optional
+          ? `<button type="button" data-action="checkSkip" data-key="${it.key}">${it.status === 'skip' ? 'Anulează' : 'N-am avut'}</button>`
+          : '';
+        return `<div class="checkrow ${it.status}">
+          <span class="checkmark">${mark}</span>
+          <div><b>${it.label}</b><small>${sub}</small></div>
+          ${skipButton}
+        </div>`;
+      }).join('');
+      return `<section class="checkgroup">
+        <div class="checkgrouphead">
+          <div><b>${group.label}</b><small>${group.description}</small></div>
+          <span class="pill">${groupOk}/${groupItems.length}</span>
+        </div>
+        <div class="checkgroupitems">${details}</div>
+        <button type="button" class="btn primary checkgroupaction" data-action="checkAdd" data-page="${group.page}">${group.button}</button>
+      </section>`;
     }).join('');
 
     return `<div class="card section" id="checklist">
@@ -1415,7 +1424,7 @@
         <div class="bar"><i style="width:${Math.round(ok / count * 100)}%"></i></div>
       </div>
       <div class="checklist">${rows}</div>
-      <div class="checknote">Nu introduci manual chiria, cartea de muncă, contabilitatea și comisionul flotei de ${esc(db.settings.fleetRate)}% – se calculează automat.</div>
+      <div class="checknote">Completezi o singură dată fiecare pagină; toate câmpurile aferente se bifează automat. Chiria, cartea de muncă, contabilitatea și comisionul flotei de ${esc(db.settings.fleetRate)}% se calculează automat.</div>
     </div>`;
   }
 
