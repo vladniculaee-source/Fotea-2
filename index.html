@@ -431,6 +431,54 @@
     .weekmini small { display: block; color: var(--muted); font-size: 12px; }
     .weekmini strong { font-size: 18px; letter-spacing: -.4px; }
 
+    /* Dashboard – aspect profesional */
+    .dashboard-head { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; margin:4px 0 18px; }
+    .dashboard-kicker { display:block; margin-bottom:5px; color:var(--accent-text); font-size:10px; font-weight:850; letter-spacing:1.5px; }
+    .dashboard-head h2 { margin:0; font-size:28px; line-height:1.15; font-weight:850; letter-spacing:-.8px; }
+    .dashboard-head p { margin:6px 0 0; color:var(--muted); font-size:13px; }
+    .dashboard-head-actions { display:flex; flex-wrap:wrap; gap:8px; }
+    .dashboard-hero { position:relative; isolation:isolate; overflow:hidden; display:grid; grid-template-columns:minmax(0,1.15fr) minmax(220px,.85fr); align-items:center; gap:22px; margin-bottom:13px; padding:24px 27px; color:#fff; border:0; background:linear-gradient(118deg,#704080 0%,#542765 58%,#3f1d53 100%); box-shadow:0 12px 28px rgba(72,33,93,.2); }
+    .dashboard-hero:after { content:""; position:absolute; z-index:-1; width:270px; height:270px; right:12%; top:-180px; border:1px solid rgba(255,255,255,.13); border-radius:50%; box-shadow:0 0 0 28px rgba(255,255,255,.035),0 0 0 58px rgba(255,255,255,.025); }
+    .dashboard-hero-label { color:rgba(255,255,255,.8); font-size:11px; font-weight:800; letter-spacing:1.25px; text-transform:uppercase; }
+    .dashboard-hero-value { margin:7px 0 5px; font-size:clamp(32px,4vw,42px); line-height:1.1; font-weight:900; letter-spacing:-1.3px; font-variant-numeric:tabular-nums; }
+    .dashboard-hero-sub { color:rgba(255,255,255,.76); font-size:12px; line-height:1.5; max-width:540px; }
+    .dashboard-hero-state { display:inline-flex; align-items:center; gap:6px; margin-top:12px; padding:5px 9px; border-radius:99px; background:rgba(255,255,255,.14); color:#fff; font-size:11px; font-weight:750; }
+    .dashboard-hero-side { padding:14px 16px; border:1px solid rgba(255,255,255,.16); border-radius:15px; background:rgba(255,255,255,.09); backdrop-filter:blur(4px); }
+    .dashboard-hero-side-title { margin-bottom:10px; color:rgba(255,255,255,.72); font-size:10px; font-weight:800; letter-spacing:1px; text-transform:uppercase; }
+    .dashboard-breakdown { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 0; border-top:1px solid rgba(255,255,255,.13); font-size:12px; }
+    .dashboard-breakdown span { color:rgba(255,255,255,.76); }
+    .dashboard-breakdown b { color:#fff; font-size:13px; font-variant-numeric:tabular-nums; }
+    .dashboard-hero-link { margin-top:8px; padding:0; min-height:30px; border:0; background:none; color:#fff; font-size:12px; font-weight:750; }
+    .dashboard-kpis { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:11px; margin:13px 0; }
+    .dashboard-stat { min-width:0; padding:15px 16px; border:1px solid var(--line); border-radius:15px; background:var(--panel); box-shadow:var(--shadow); cursor:pointer; transition:transform .12s ease,border-color .12s ease; }
+    .dashboard-stat:hover { transform:translateY(-2px); border-color:var(--accent); }
+    .dashboard-stat-top { display:flex; align-items:center; justify-content:space-between; gap:8px; color:var(--muted); font-size:11px; font-weight:700; }
+    .dashboard-stat-icon { display:grid; place-items:center; width:30px; height:30px; flex:none; border-radius:10px; background:var(--accent-soft); font-size:15px; }
+    .dashboard-stat strong { display:block; margin:10px 0 3px; overflow-wrap:anywhere; font-size:clamp(18px,2vw,23px); line-height:1.15; font-weight:850; letter-spacing:-.6px; font-variant-numeric:tabular-nums; }
+    .dashboard-stat small { color:var(--muted); font-size:10px; }
+    .dashboard-shortcuts { display:flex; flex-wrap:wrap; gap:7px; margin:0 0 14px; }
+    .dashboard-shortcuts .btn { min-height:36px; padding:7px 11px; border-radius:10px; font-size:12px; }
+    .dashboard-panels { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(270px,.85fr); gap:12px; margin-top:13px; }
+    .dashboard-panel { min-width:0; }
+    .dashboard-panel-title { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:13px; }
+    .dashboard-panel-title h3 { margin:0; font-size:16px; }
+    .dashboard-panel-title .pill { white-space:nowrap; }
+    .dashboard-bars { display:grid; gap:12px; }
+    .dashboard-bar-row { cursor:pointer; }
+    .dashboard-bar-meta { display:flex; justify-content:space-between; gap:10px; margin-bottom:5px; color:var(--muted); font-size:11px; }
+    .dashboard-bar-meta b { color:var(--text); font-size:12px; font-variant-numeric:tabular-nums; }
+    .dashboard-track { height:8px; overflow:hidden; border-radius:99px; background:var(--panel2); }
+    .dashboard-track i { display:block; height:100%; min-width:3px; border-radius:99px; background:linear-gradient(90deg,#9a70ad,#5b2b70); }
+    .dashboard-car-top { display:flex; align-items:center; gap:12px; margin:3px 0 15px; }
+    .dashboard-car-icon { display:grid; place-items:center; width:48px; height:48px; flex:none; border-radius:14px; background:var(--accent-soft); font-size:25px; }
+    .dashboard-car-name { font-size:15px; font-weight:850; }
+    .dashboard-car-engine { color:var(--muted); font-size:11px; }
+    .dashboard-car-detail { display:flex; justify-content:space-between; gap:10px; padding:9px 0; border-top:1px solid var(--line); font-size:12px; }
+    .dashboard-car-detail span { color:var(--muted); }
+    .dashboard-car-detail b { text-align:right; overflow-wrap:anywhere; }
+    .dashboard-history { margin-top:13px; }
+    .dashboard-history .cardhead { margin-bottom:8px; }
+
     /* Checklist zilnic – grupat pe pagini */
     .checkhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
     .checkhead h3 { margin: 0; }
@@ -504,6 +552,10 @@
        10. RESPONSIVE (tabletă / iPhone)
        ========================================================= */
     @media (max-width: 1100px) {
+      .dashboard-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    }
+
+    @media (max-width: 1100px) {
       .checklist { grid-template-columns: repeat(2, 1fr); }
     }
 
@@ -516,6 +568,12 @@
       .two { grid-template-columns: 1fr; }
       .pagehead h2 { font-size: 22px; }
       .card { padding: 15px; }
+      .dashboard-head { align-items:flex-start; flex-direction:column; }
+      .dashboard-head-actions { width:100%; }
+      .dashboard-head-actions .btn { flex:1; }
+      .dashboard-hero { grid-template-columns:1fr; gap:14px; padding:20px; }
+      .dashboard-hero-side { padding:11px 13px; }
+      .dashboard-panels { grid-template-columns:1fr; }
 
       .mobilebar {
         display: flex;
@@ -577,6 +635,12 @@
       .wide { grid-column: auto; }
       .brand h1 { font-size: 18px; }
       .hero { padding: 18px; }
+      .dashboard-kpis { gap:8px; }
+      .dashboard-stat { padding:12px; }
+      .dashboard-stat strong { font-size:18px; }
+      .dashboard-stat-top { font-size:10px; }
+      .dashboard-panel-title { align-items:flex-start; flex-direction:column; }
+      .dashboard-shortcuts .btn { flex:1; }
     }
 
     @media (display-mode: standalone) {
@@ -1228,65 +1292,104 @@
     const s = summary();
     const recent = byDateDesc(db.days).slice(0, 6);
     const max = Math.max(1, ...recent.map(d => num(d.gross)));
-
+    const dayLabel = longDate(today());
+    const week = weekReport(mondayOf(today()));
+    const carName = [db.settings.car, db.settings.year].filter(Boolean).join(' ');
     const bars = recent.length
       ? recent.map(d => `
-          <div class="barrow clickable" ${linkTo('daily', 'Vezi activitatea')}>
-            <span>${esc(d.date)}</span>
-            <div class="bar"><i style="width:${Math.max(2, num(d.gross) / max * 100)}%"></i></div>
-            <b>${money(d.gross)}</b>
+          <div class="dashboard-bar-row" data-go="daily" role="button" tabindex="0" title="Vezi activitatea din ${esc(d.date)}">
+            <div class="dashboard-bar-meta"><span>${esc(shortDate(d.date))}</span><b>${money(d.gross)}</b></div>
+            <div class="dashboard-track"><i style="width:${Math.max(2, num(d.gross) / max * 100)}%"></i></div>
           </div>`).join('')
-      : '<div class="empty">Nu ai introdus încă venituri. Adaugă prima zi de lucru.</div>';
+      : '<div class="empty">Nu ai înregistrat încă venituri. Adaugă prima activitate ca să apară evoluția aici.</div>';
 
     return `
-      ${pageHead('Dashboard', `Situația activității tale · ${new Date().toLocaleDateString('ro-RO')}`,
-        `<button class="btn primary" type="button" data-go="daily">＋ Adaugă activitate</button>`)}
-
-      <div class="card hero clickable" ${linkTo('reports', 'Vezi detaliile profitului')}>
+      <section class="dashboard-head">
         <div>
-          <div class="hero-label">PROFIT NET ESTIMAT</div>
-          <div class="hero-value">${money(s.profit)}</div>
-          <div class="hero-sub">După comision flotă, combustibil, cheltuieli, chirie, carte de muncă și contabilitate · apasă pentru detalii</div>
+          <span class="dashboard-kicker">FOTEA · PANOU DE CONTROL</span>
+          <h2>Dashboard</h2>
+          <p>${dayLabel} · Situația veniturilor și a mașinii tale, dintr-o privire.</p>
         </div>
-        <div class="hero-arrow">↗</div>
+        <div class="dashboard-head-actions">
+          <button class="btn primary" type="button" data-go="daily">＋ Activitate</button>
+          <button class="btn" type="button" data-go="fuel">＋ Alimentare</button>
+        </div>
+      </section>
+
+      <section class="card dashboard-hero">
+        <div>
+          <div class="dashboard-hero-label">Profit net estimat · de la începutul evidenței</div>
+          <div class="dashboard-hero-value">${money(s.profit)}</div>
+          <div class="dashboard-hero-sub">Suma rămasă după comisionul flotei, combustibil, alte cheltuieli și costurile fixe calculate automat.</div>
+          <span class="dashboard-hero-state">${s.profit >= 0 ? '● Profit pozitiv' : '● Costurile depășesc veniturile'}</span>
+        </div>
+        <div class="dashboard-hero-side">
+          <div class="dashboard-hero-side-title">Situație financiară</div>
+          <div class="dashboard-breakdown"><span>Venit net Bolt</span><b>${money(s.revenue)}</b></div>
+          <div class="dashboard-breakdown"><span>Cheltuieli totale</span><b>${money(s.costs)}</b></div>
+          <div class="dashboard-breakdown"><span>Profit săptămâna aceasta</span><b>${money(week.s.profit)}</b></div>
+          <button class="dashboard-hero-link" type="button" data-go="reports">Vezi raportul complet →</button>
+        </div>
+      </section>
+
+      <section class="dashboard-kpis">
+        <div class="dashboard-stat" ${linkTo('daily', 'Vezi activitatea')}>
+          <div class="dashboard-stat-top"><span>Venit net Bolt</span><span class="dashboard-stat-icon">↗</span></div>
+          <strong>${money(s.revenue)}</strong><small>Total înregistrat</small>
+        </div>
+        <div class="dashboard-stat" ${linkTo('reports', 'Vezi cheltuielile')}>
+          <div class="dashboard-stat-top"><span>Cheltuieli</span><span class="dashboard-stat-icon">▤</span></div>
+          <strong>${money(s.costs)}</strong><small>Toate costurile evidențiate</small>
+        </div>
+        <div class="dashboard-stat" ${linkTo('week', 'Vezi raportul săptămânal')}>
+          <div class="dashboard-stat-top"><span>Ore lucrate</span><span class="dashboard-stat-icon">◷</span></div>
+          <strong>${s.hours.toFixed(1)} h</strong><small>În total</small>
+        </div>
+        <div class="dashboard-stat" ${linkTo('car', 'Vezi kilometrii')}>
+          <div class="dashboard-stat-top"><span>Km parcurși</span><span class="dashboard-stat-icon">⌁</span></div>
+          <strong>${s.km.toLocaleString('ro-RO')} km</strong><small>Din activitățile zilnice</small>
+        </div>
+      </section>
+
+      <div class="dashboard-shortcuts">
+        <button class="btn" type="button" data-go="expenses">＋ Cheltuială</button>
+        <button class="btn" type="button" data-go="car">＋ Kilometraj</button>
+        <button class="btn" type="button" data-go="week">Raport săptămânal →</button>
       </div>
 
       ${weekDashboard()}
 
-      <div class="grid">
-        ${card('Venituri', money(s.revenue), 'Total înregistrat', '', 'daily')}
-        ${card('Cheltuieli', money(s.costs), 'Flotă, combustibil, chirie, taxe', '', 'reports')}
-        ${card('Kilometri', s.km.toLocaleString('ro-RO') + ' km', 'Din activitatea zilnică', '', 'car')}
-        ${card('Costuri fixe/săptămână', money(num(db.settings.rent) + num(db.settings.workbookWeekly) + num(db.settings.accountingWeekly)), 'Calcul automat pe zi din ' + longDate(db.settings.costsStart), '', 'car')}
-      </div>
-
-      <div class="two section">
-        <div class="card">
-          <div class="cardhead"><h3>Venituri recente</h3><button class="btn ghost" type="button" data-go="daily">Toate →</button></div>
-          <div class="section">${bars}</div>
-        </div>
-        <div class="card clickable" ${linkTo('car', 'Vezi mașina')}>
-          <h3>Mașina ta</h3>
-          <div class="carbox">
-            <div style="font-size:32px">🚗</div>
-            <div><b>${esc(db.settings.car)} ${esc(db.settings.year)}</b><div class="muted small">${esc(db.settings.engine)}</div></div>
+      <section class="dashboard-panels">
+        <div class="card dashboard-panel">
+          <div class="dashboard-panel-title">
+            <h3>Evoluția veniturilor</h3>
+            <span class="pill">Ultimele 6 înregistrări</span>
           </div>
-          <hr class="sep">
-          <div class="muted small">Flotă</div>
-          <b>${esc(db.settings.fleet)}</b>
-          <p class="muted small">Comision flotă: ${esc(db.settings.fleetRate)}% din venitul net introdus</p>
-          <div class="notice">Introdu doar venitul rămas după reținerea comisionului Bolt. Aplicația calculează separat comisionul flotei.</div>
+          <div class="dashboard-bars">${bars}</div>
+          <div class="formactions left"><button class="btn ghost" type="button" data-go="daily">Vezi toate activitățile →</button></div>
         </div>
-      </div>
+        <div class="card dashboard-panel clickable" ${linkTo('car', 'Deschide datele mașinii')}>
+          <div class="dashboard-panel-title"><h3>Mașina mea</h3><span class="muted small">Detalii →</span></div>
+          <div class="dashboard-car-top">
+            <div class="dashboard-car-icon">🚘</div>
+            <div>
+              <div class="dashboard-car-name">${esc(carName || 'Adaugă datele mașinii')}</div>
+              <div class="dashboard-car-engine">${esc(db.settings.engine || 'Motorizare necompletată')}</div>
+            </div>
+          </div>
+          <div class="dashboard-car-detail"><span>Flotă</span><b>${esc(db.settings.fleet || 'Necompletată')}</b></div>
+          <div class="dashboard-car-detail"><span>Comision flotă</span><b>${esc(db.settings.fleetRate)}%</b></div>
+          <div class="dashboard-car-detail"><span>Costuri fixe / săptămână</span><b>${money(num(db.settings.rent) + num(db.settings.workbookWeekly) + num(db.settings.accountingWeekly))}</b></div>
+        </div>
+      </section>
 
-      <div class="card section">
-        <div class="cardhead"><h3>Ultimele activități</h3><button class="btn ghost" type="button" data-go="daily">Vezi toate →</button></div>
-        <div class="section">${recent.length ? tableDays(recent) : '<div class="empty">Istoricul este gol momentan.</div>'}</div>
-      </div>
+      <section class="card dashboard-history">
+        <div class="cardhead"><h3>Ultimele activități</h3><button class="btn ghost" type="button" data-go="daily">Vezi istoricul →</button></div>
+        ${recent.length ? tableDays(recent) : '<div class="empty">Istoricul este gol momentan.</div>'}
+      </section>
 
       ${viewChecklist()}`;
   }
-
   // Pe dashboard: duminică seara și luni apare raportul săptămânii încheiate; mereu apare săptămâna în curs.
   function weekDashboard() {
     const now = new Date();
