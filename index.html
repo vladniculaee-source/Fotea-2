@@ -682,8 +682,11 @@
   const SUPABASE_KEY = 'sb_publishable_jnpEULbxFybH_UwyJaocAg_AClDl2Mk';
   const SYNC_TABLE = 'fotea_state';
   const AUTH_REDIRECT_URL = 'https://fotea-ten.vercel.app';
-  const STORAGE_KEY = 'bolt-manager-v1'; // păstrat pentru a nu pierde datele existente
+  const STORAGE_KEY = 'bolt-manager-v1';
   const LEGACY_OWNER_KEY = `${STORAGE_KEY}:legacy-owner`;
+  const ACCOUNT_INIT_PREFIX = `${STORAGE_KEY}:initialized:`;
+  const FRESH_ACCOUNT_PREFIX = `${STORAGE_KEY}:fresh:`;
+  const FRESH_ACCOUNT_WINDOW_MS = 72 * 60 * 60 * 1000;
   const RESET_VERSION = 1;
   const START_DATE = '2026-12-14';
 
@@ -805,9 +808,9 @@
   }
   let currentPage = 'dashboard';
 
-  // După autentificare, fiecare cont folosește o cheie locală separată.
-  // Datele vechi fără cont sunt importate o singură dată, în primul cont conectat pe dispozitiv.
-  let activeStorageKey = STORAGE_KEY;
+  // Datele sunt scrise numai după identificarea contului; fiecare UID are propria cheie.
+  // Datele vechi fără cont rămân păstrate separat și nu sunt atribuite automat niciunui utilizator.
+  let activeStorageKey = null;
 
   function writeLocal() {
     if (!activeStorageKey) return false;
@@ -820,47 +823,58 @@
     }
   }
 
-  function activateUserStorage(user) {
+  function activateUserStorage(user, { forceFresh = false } = {}) {
     const userId = String(user?.id || '');
     if (!userId) throw new Error('Nu am putut identifica utilizatorul conectat.');
 
     const userKey = `${STORAGE_KEY}:user:${userId}`;
-    if (activeStorageKey === userKey) return;
+    const initializedKey = `${ACCOUNT_INIT_PREFIX}${userId}`;
+    const freshKey = `${FRESH_ACCOUNT_PREFIX}${userId}`;
+    if (activeStorageKey === userKey && !forceFresh) return;
 
-    const legacyOwner = localStorage.getItem(LEGACY_OWNER_KEY);
-    const legacyRaw = localStorage.getItem(STORAGE_KEY);
+    const createdAt = user.created_at ? new Date(user.created_at).getTime() : 0;
+    const accountIsNew = createdAt > 0 &&
+      Date.now() >= createdAt &&
+      (Date.now() - createdAt) < FRESH_ACCOUNT_WINDOW_MS;
+    const pendingFreshStart = localStorage.getItem(freshKey) === '1';
+    const wasInitialized = localStorage.getItem(initializedKey) === '1';
+    const shouldStartFresh = forceFresh || pendingFreshStart || (!wasInitialized && accountIsNew);
+
     let nextState;
-
     try {
-      const saved = localStorage.getItem(userKey);
-      if (saved) {
-        nextState = normalize(JSON.parse(saved));
-        if (!legacyOwner) localStorage.setItem(LEGACY_OWNER_KEY, userId);
-      } else if (legacyRaw && (!legacyOwner || legacyOwner === userId)) {
-        // Păstrează evidența existentă pentru primul cont folosit pe acest dispozitiv.
-        nextState = normalize(JSON.parse(legacyRaw));
-        if (!legacyOwner) localStorage.setItem(LEGACY_OWNER_KEY, userId);
-      } else {
-        // Un cont nou nu primește datele locale ale altui utilizator.
+      if (shouldStartFresh) {
+        // Un cont nou pornește gol. Nu moștenește datele locale sau cloud ale altui cont.
         nextState = emptyState();
         nextState.resetVersion = RESET_VERSION;
         nextState.seedDone = true;
+        localStorage.setItem(freshKey, '1');
+        sync.forceReset = true;
+      } else {
+        const saved = localStorage.getItem(userKey);
+        nextState = saved ? normalize(JSON.parse(saved)) : emptyState();
+        nextState.resetVersion = RESET_VERSION;
+        nextState.seedDone = true;
+        if (nextState.ownerId && nextState.ownerId !== userId) {
+          nextState = emptyState();
+          nextState.resetVersion = RESET_VERSION;
+          nextState.seedDone = true;
+          sync.forceReset = true;
+          localStorage.setItem(freshKey, '1');
+        }
       }
     } catch (err) {
       console.error('Nu am putut încărca datele locale ale contului:', err);
       nextState = emptyState();
       nextState.resetVersion = RESET_VERSION;
       nextState.seedDone = true;
+      sync.forceReset = true;
+      localStorage.setItem(freshKey, '1');
     }
 
-    if (nextState.resetVersion !== RESET_VERSION) {
-      nextState = emptyState();
-      nextState.resetVersion = RESET_VERSION;
-      nextState.seedDone = true;
-    }
-
+    nextState.ownerId = userId;
     activeStorageKey = userKey;
     db = normalize(nextState);
+    db.ownerId = userId;
     sync.lastRemoteMs = 0;
     writeLocal();
   }
@@ -1968,7 +1982,7 @@
   /* =========================================================
      10. SINCRONIZARE (Supabase)
      ========================================================= */
-  const sync = { client: null, user: null, ready: false, timer: null, busy: false, pending: false, lastRemoteMs: 0, retry: null, epoch: 0 };
+  const sync = { client: null, user: null, ready: false, timer: null, busy: false, pending: false, lastRemoteMs: 0, retry: null, epoch: 0, forceReset: false };
   const timeMs = t => (t ? new Date(t).getTime() || 0 : 0);
 
   function setStatus(text) { document.getElementById('syncStatus').textContent = text; }
@@ -1983,10 +1997,30 @@
       : 'Datele sunt private și protejate prin autentificare.');
   }
 
-  async function readRemote(userId = sync.user?.id) {
-    if (!userId) throw new Error('Nu există un cont conectat pentru sincronizare.');
-    const { data, error } = await sync.client.from(SYNC_TABLE).select('payload, updated_at').eq('user_id', userId).maybeSingle();
+  async function assertCurrentAccount(userId) {
+    if (!userId || !sync.client) throw new Error('Nu există un cont conectat pentru sincronizare.');
+    const { data, error } = await sync.client.auth.getUser();
     if (error) throw error;
+    if (!data.user || data.user.id !== userId) {
+      throw new Error('Contul s-a schimbat. Reautentifică-te înainte de sincronizare.');
+    }
+    return data.user;
+  }
+
+  async function readRemote(userId = sync.user?.id) {
+    await assertCurrentAccount(userId);
+    const { data, error } = await sync.client
+      .from(SYNC_TABLE)
+      .select('user_id, payload, updated_at')
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (error) throw error;
+    if (data && data.user_id !== userId) {
+      throw new Error('Protecție activă: baza de date a returnat datele altui cont.');
+    }
+    if (data?.payload?.ownerId && data.payload.ownerId !== userId) {
+      throw new Error('Datele salvate nu aparțin contului conectat. Sincronizarea a fost oprită.');
+    }
     return data && data.payload && data.payload.resetVersion === RESET_VERSION ? data : null;
   }
 
@@ -2014,9 +2048,14 @@
     sync.pending = false;
     clearTimeout(sync.retry);
     try {
-      const remote = await readRemote(userId);
+      if (!sync.forceReset) {
+        const remote = await readRemote(userId);
+        if (!isCurrent()) return;
+        if (remote && timeMs(remote.updated_at) !== sync.lastRemoteMs) absorbRemote(remote);
+      }
       if (!isCurrent()) return;
-      if (remote && timeMs(remote.updated_at) !== sync.lastRemoteMs) absorbRemote(remote);
+      await assertCurrentAccount(userId);
+      db.ownerId = userId;
       const payload = JSON.parse(JSON.stringify(db));
       const updatedAt = new Date().toISOString();
       const { error } = await sync.client.from(SYNC_TABLE).upsert(
@@ -2028,6 +2067,9 @@
       const saved = await readRemote(userId);
       if (!isCurrent()) return;
       sync.lastRemoteMs = saved ? timeMs(saved.updated_at) : timeMs(updatedAt);
+      sync.forceReset = false;
+      localStorage.setItem(`${ACCOUNT_INIT_PREFIX}${userId}`, '1');
+      localStorage.removeItem(`${FRESH_ACCOUNT_PREFIX}${userId}`);
       setStatus('Sincronizat');
     } catch (err) {
       if (!isCurrent()) return;
@@ -2060,7 +2102,7 @@
     }
   }
 
-  async function finishLogin(user) {
+  async function finishLogin(user, { forceFresh = false } = {}) {
     if (!user?.id) throw new Error('Contul a fost autentificat, dar nu am primit datele utilizatorului.');
 
     if (sync.user?.id !== user.id) {
@@ -2070,7 +2112,8 @@
       clearTimeout(sync.timer);
       clearTimeout(sync.retry);
       sync.user = user;
-      activateUserStorage(user);
+      sync.forceReset = false;
+      activateUserStorage(user, { forceFresh });
     } else {
       sync.user = user;
     }
@@ -2083,10 +2126,12 @@
     const epoch = sync.epoch;
     const userId = user.id;
     try {
-      // Combină datele locale ale acestui cont cu cele salvate în cloud.
-      const remote = await readRemote(userId);
-      if (sync.epoch !== epoch || sync.user?.id !== userId || !sync.ready) return;
-      if (remote) absorbRemote(remote);
+      // Un cont nou începe curat și în cloud; conturile existente citesc doar propriul UID.
+      if (!sync.forceReset) {
+        const remote = await readRemote(userId);
+        if (sync.epoch !== epoch || sync.user?.id !== userId || !sync.ready) return;
+        if (remote) absorbRemote(remote);
+      }
       await pushRemote();
     } catch (err) {
       if (sync.epoch !== epoch || sync.user?.id !== userId || !sync.ready) return;
@@ -2154,7 +2199,8 @@
             options: { emailRedirectTo: AUTH_REDIRECT_URL }
           });
           if (error) throw error;
-          if (data.session) await finishLogin(data.user);
+          if (data.user?.id) localStorage.setItem(`${FRESH_ACCOUNT_PREFIX}${data.user.id}`, '1');
+          if (data.session) await finishLogin(data.user, { forceFresh: true });
           else authMessage('Cont creat. Verifică emailul (și Spam), confirmă adresa, apoi revino la ecranul de autentificare.');
         } catch (err) {
           authMessage(err.message || 'Nu am putut crea contul.');
@@ -2171,6 +2217,7 @@
           sync.lastRemoteMs = 0;
           sync.busy = false;
           sync.pending = false;
+          sync.forceReset = false;
           clearTimeout(sync.timer);
           clearTimeout(sync.retry);
           activeStorageKey = null;
