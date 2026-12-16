@@ -955,7 +955,6 @@
     if (activeStorageKey === userKey && !forceFresh) return;
 
     const pendingFreshStart = localStorage.getItem(freshKey) === '1';
-    const wasInitialized = localStorage.getItem(initializedKey) === '1';
     const legacyOwner = localStorage.getItem(LEGACY_OWNER_KEY);
     let nextState;
     let migratedLegacy = false;
@@ -968,9 +967,7 @@
         // Migrare sigură: primul cont autentificat pe dispozitiv poate prelua istoricul
         // vechi, dar numai dacă nu a fost deja revendicat de un alt UID.
         const mayClaimLegacy = !legacyOwner || legacyOwner === userId;
-        const legacyRaw = !wasInitialized && mayClaimLegacy
-          ? localStorage.getItem(STORAGE_KEY)
-          : null;
+        const legacyRaw = mayClaimLegacy ? localStorage.getItem(STORAGE_KEY) : null;
         let legacyState = null;
         if (legacyRaw) {
           const candidate = normalize(JSON.parse(legacyRaw));
