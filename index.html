@@ -1073,6 +1073,7 @@
       days, fuel, expenses, odometer,
       revenue, fleet, fuelCost, other, rent, charges, costs,
       profit: round2(revenue - costs),
+      tripsRecorded: days.some(d => d.trips !== undefined && d.trips !== null && d.trips !== ''),
       trips: total(days, 'trips'),
       revenuePerTrip: perUnit(revenue, total(days, 'trips')),
       hours: total(days, 'hours'),
@@ -1210,6 +1211,7 @@
       workedCount: workedDays.length,
       fuelUnallocated: workedDays.length === 0 && s.fuelCost > 0,
       revPerHour: perUnit(s.revenue, s.hours),
+      tripsRecorded: s.days.some(d => d.trips !== undefined && d.trips !== null && d.trips !== ''),
       trips: total(s.days, 'trips'),
       revenuePerTrip: perUnit(s.revenue, total(s.days, 'trips')),
       profitPerHour: perUnit(s.profit, s.hours),
@@ -1226,7 +1228,7 @@
       <tr class="${!p.worked ? 'off' : ''}${r.best && r.best.date === p.date && r.workedCount > 1 ? ' best' : ''}">
         <td><b>${dayName(p.date)}</b> <span class="muted small">${shortDate(p.date)}</span></td>
         <td class="num">${p.worked ? money(p.revenue) : p.future ? 'urmează' : 'liber'}</td>
-        <td class="num">${p.trips || '—'}</td>
+        <td class="num">${p.tripsRecorded ? p.trips : '—'}</td>
         <td class="num">${p.hours ? p.hours.toFixed(1) + ' h' : '—'}</td>
         <td class="num">${p.km ? p.km.toLocaleString('ro-RO') : '—'}</td>
         <td class="num"><b>${moneyOrDash(p.revPerHour)}</b></td>
@@ -1247,7 +1249,7 @@
       </tr></thead>
       <tbody>${rows}</tbody>
       <tfoot><tr>
-        <td>${r.inProgress ? 'Total până azi' : 'Total săptămână'}</td><td class="num">${money(t.revenue)}</td><td class="num">${r.trips}</td><td class="num">${t.hours.toFixed(1)} h</td>
+        <td>${r.inProgress ? 'Total până azi' : 'Total săptămână'}</td><td class="num">${money(t.revenue)}</td><td class="num">${r.tripsRecorded ? r.trips : '—'}</td><td class="num">${t.hours.toFixed(1)} h</td>
         <td class="num">${t.km.toLocaleString('ro-RO')}</td><td class="num">${moneyOrDash(r.revPerHour)}</td>
         <td class="num">${money(t.fleet)}</td><td class="num">${money(t.fuelCost)}</td><td class="num">${money(t.other)}</td>
         <td class="num">${money(fixedTotal)}</td><td class="num ${cls(t.profit)}">${money(t.profit)}</td>
@@ -1266,7 +1268,7 @@
       ${card('Lei pe km', moneyOrDash(r.revPerKm), 'Venit net / km parcurși')}
       ${card('Costuri totale', money(r.s.costs), 'Flotă, combustibil, chirie, taxe, altele')}
       ${card('Cea mai bună zi', r.best ? dayName(r.best.date) : '—', r.best ? money(r.best.profit) + ' profit' : 'Nicio zi lucrată')}
-      ${card('Curse efectuate', r.trips.toLocaleString('ro-RO'), 'Total în această săptămână')}
+      ${card('Curse efectuate', r.tripsRecorded ? r.trips.toLocaleString('ro-RO') : '—', 'Total în această săptămână')}
       ${card('Venit mediu / cursă', moneyOrDash(r.revenuePerTrip), 'Venit net Bolt împărțit la curse')}
     </div>`;
   }
@@ -1303,7 +1305,7 @@
 
   function printWeek(r) {
     const css = REPORT_CSS + `.num{text-align:right}.off td{color:#8a958d}tfoot td{font-weight:bold;background:#f3eef6}`;
-    const rows = r.per.map(p => `<tr class="${p.worked ? '' : 'off'}"><td>${dayName(p.date)} ${shortDate(p.date)}</td><td class="num">${p.worked ? money(p.revenue) : 'liber'}</td><td class="num">${p.trips || '—'}</td><td class="num">${p.hours ? p.hours.toFixed(1) : '—'}</td><td class="num">${p.km || '—'}</td><td class="num">${moneyOrDash(p.revPerHour)}</td><td class="num">${money(p.fleet)}</td><td class="num">${money(p.fuel)}</td><td class="num">${money(p.other)}</td><td class="num">${money(p.fixed)}</td><td class="num">${money(p.profit)}</td><td class="num">${moneyOrDash(p.profitPerHour)}</td></tr>`).join('');
+    const rows = r.per.map(p => `<tr class="${p.worked ? '' : 'off'}"><td>${dayName(p.date)} ${shortDate(p.date)}</td><td class="num">${p.worked ? money(p.revenue) : 'liber'}</td><td class="num">${p.tripsRecorded ? p.trips : '—'}</td><td class="num">${p.hours ? p.hours.toFixed(1) : '—'}</td><td class="num">${p.km || '—'}</td><td class="num">${moneyOrDash(p.revPerHour)}</td><td class="num">${money(p.fleet)}</td><td class="num">${money(p.fuel)}</td><td class="num">${money(p.other)}</td><td class="num">${money(p.fixed)}</td><td class="num">${money(p.profit)}</td><td class="num">${moneyOrDash(p.profitPerHour)}</td></tr>`).join('');
     const t = r.s;
     const box = (k, v) => `<div class="box">${k}<b>${v}</b></div>`;
     const html = `<!doctype html><html lang="ro"><head><meta charset="utf-8"><title>Raport săptămânal ${esc(weekLabel(r))}</title><style>${css}</style></head><body>
@@ -1317,7 +1319,7 @@
       <h2>Calcul pe fiecare zi</h2>
       <table><thead><tr><th>Ziua</th><th>Venit net</th><th>Curse</th><th>Ore</th><th>Km</th><th>Lei/oră</th><th>Comision flotă</th><th>Combustibil*</th><th>Alte chelt.</th><th>Chirie + taxe</th><th>Profit zi</th><th>Profit/oră</th></tr></thead>
       <tbody>${rows}</tbody>
-      <tfoot><tr><td>Total</td><td class="num">${money(t.revenue)}</td><td class="num">${r.trips}</td><td class="num">${t.hours.toFixed(1)}</td><td class="num">${t.km}</td><td class="num">${moneyOrDash(r.revPerHour)}</td><td class="num">${money(t.fleet)}</td><td class="num">${money(t.fuelCost)}</td><td class="num">${money(t.other)}</td><td class="num">${money(round2(total(r.per, 'fixed')))}</td><td class="num">${money(t.profit)}</td><td class="num">${moneyOrDash(r.profitPerHour)}</td></tr></tfoot></table>
+      <tfoot><tr><td>Total</td><td class="num">${money(t.revenue)}</td><td class="num">${r.tripsRecorded ? r.trips : '—'}</td><td class="num">${t.hours.toFixed(1)}</td><td class="num">${t.km}</td><td class="num">${moneyOrDash(r.revPerHour)}</td><td class="num">${money(t.fleet)}</td><td class="num">${money(t.fuelCost)}</td><td class="num">${money(t.other)}</td><td class="num">${money(round2(total(r.per, 'fixed')))}</td><td class="num">${money(t.profit)}</td><td class="num">${moneyOrDash(r.profitPerHour)}</td></tr></tfoot></table>
       <footer>* Combustibilul este împărțit pe zilele lucrate după km. Chiria și taxele sunt împărțite egal pe 7 zile. Raport orientativ, nu profit contabil sau fiscal.</footer>
       <script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></body></html>`;
     const w = window.open('', '_blank');
@@ -1338,6 +1340,7 @@
     const todayStats = week.per.find(p => p.date === today());
     const todayRevenue = total(todayRows, 'gross');
     const todayTrips = total(todayRows, 'trips');
+    const todayTripsRecorded = todayRows.some(d => d.trips !== undefined && d.trips !== null && d.trips !== '');
     const todayHours = total(todayRows, 'hours');
     const todayKm = total(todayRows, 'km');
     const todayAverage = perUnit(todayRevenue, todayTrips);
@@ -1392,7 +1395,7 @@
         </div>
         <div class="dashboard-stat" ${linkTo('week', 'Vezi raportul săptămânal')}>
           <div class="dashboard-stat-top"><span>Curse efectuate</span><span class="dashboard-stat-icon">↗</span></div>
-          <strong>${s.trips.toLocaleString('ro-RO')}</strong><small>În total</small>
+          <strong>${s.tripsRecorded ? s.trips.toLocaleString('ro-RO') : '—'}</strong><small>Curse înregistrate</small>
         </div>
         <div class="dashboard-stat" ${linkTo('car', 'Vezi kilometrii')}>
           <div class="dashboard-stat-top"><span>Km parcurși</span><span class="dashboard-stat-icon">⌁</span></div>
@@ -1451,7 +1454,7 @@
           </div>
           <div class="day-summary-grid">
             <div class="day-summary-item"><small>Venit net Bolt</small><strong>${money(todayRevenue)}</strong></div>
-            <div class="day-summary-item"><small>Curse efectuate</small><strong>${todayTrips.toLocaleString('ro-RO')}</strong></div>
+            <div class="day-summary-item"><small>Curse efectuate</small><strong>${todayTripsRecorded ? todayTrips.toLocaleString('ro-RO') : '—'}</strong></div>
             <div class="day-summary-item"><small>Venit mediu / cursă</small><strong>${moneyOrDash(todayAverage)}</strong></div>
             <div class="day-summary-item"><small>Ore lucrate</small><strong>${todayHours.toFixed(1)} h</strong></div>
             <div class="day-summary-item"><small>Km parcurși</small><strong>${todayKm.toLocaleString('ro-RO')} km</strong></div>
@@ -1517,7 +1520,7 @@
     const fuelText = list => `${total(list, 'liters').toFixed(2)} L · ${money(total(list, 'cost'))}`;
     switch (key) {
       case 'sales':    return days.some(d => num(d.gross) > 0) ? money(total(days, 'gross')) : null;
-      case 'trips':    return days.some(d => Number.isFinite(Number(d.trips))) ? total(days, 'trips').toLocaleString('ro-RO') + ' curse' : null;
+      case 'trips':    return days.some(d => d.trips !== undefined && d.trips !== null && d.trips !== '' && Number.isFinite(Number(d.trips))) ? total(days, 'trips').toLocaleString('ro-RO') + ' curse' : null;
       case 'bonus':    return total(days, 'bonus') > 0 ? money(total(days, 'bonus')) : null;
       case 'tips':     return total(days, 'tips') > 0 ? money(total(days, 'tips')) : null;
       case 'hours':    return total(days, 'hours') > 0 ? total(days, 'hours').toFixed(1) + ' h' : null;
@@ -1614,7 +1617,7 @@
           <div class="formgrid">
             <div class="field"><label>Data</label><input type="date" name="date" value="${formDate()}" required></div>
             <div class="field"><label>Venit net după comisionul Bolt (lei)</label><input type="number" step="0.01" min="0" name="gross" placeholder="0,00" required></div>
-            <div class="field"><label>Număr de curse</label><input type="number" step="1" min="0" name="trips" placeholder="Ex. 18"></div>
+            <div class="field"><label>Număr de curse</label><input type="number" step="1" min="0" name="trips" placeholder="Ex. 18" required></div>
             <div class="field"><label>Ore lucrate</label><input type="number" step="0.25" min="0" name="hours" placeholder="Ex. 8"></div>
             <div class="field"><label>Kilometri parcurși în ziua respectivă</label><input type="number" min="0" name="km" placeholder="Ex. 140"></div>
             <div class="field"><label>Bonusuri (lei)</label><input type="number" step="0.01" min="0" name="bonus" placeholder="0"></div>
@@ -1971,7 +1974,7 @@
         gross,
         boltFee: 0,
         fleetFee: round2(Math.max(0, gross) * num(db.settings.fleetRate) / 100),
-        trips: Math.max(0, Math.floor(num(x.trips))),
+        trips: x.trips === '' ? null : Math.max(0, Math.floor(num(x.trips))),
         hours: num(x.hours),
         km: num(x.km),
         bonus: num(x.bonus),
@@ -2116,7 +2119,7 @@
       ['Chirie', money(s.rent)],
       ['Carte de muncă + contabilitate', money(s.charges)],
       ['Profit estimat', money(s.profit)],
-      ['Curse efectuate', s.trips.toLocaleString('ro-RO')],
+      ['Curse efectuate', s.tripsRecorded ? s.trips.toLocaleString('ro-RO') : '—'],
       ['Venit mediu / cursă', moneyOrDash(s.revenuePerTrip)],
       ['Ore lucrate', s.hours.toFixed(1) + ' h'],
       ['Km înregistrați', s.km.toLocaleString('ro-RO') + ' km']
@@ -2155,7 +2158,7 @@
     const sheets = [
       ...extraSheets,
       { name: 'Activitate', rows: [['Data', 'Venit net Bolt (lei)', 'Curse', 'Comision flotă (lei)', 'Ore', 'Km', 'Bonusuri (lei)', 'Bacșiș (lei)', 'Note'],
-        ...s.days.map(d => [d.date, num(d.gross), num(d.trips), num(d.fleetFee), num(d.hours), num(d.km), num(d.bonus), num(d.tips), d.notes])] },
+        ...s.days.map(d => [d.date, num(d.gross), d.trips ?? '', num(d.fleetFee), num(d.hours), num(d.km), num(d.bonus), num(d.tips), d.notes])] },
       { name: 'Alimentari', rows: [['Data', 'Combustibil', 'Litri', 'Preț/litru (lei)', 'Cost (lei)', 'Kilometraj', 'Note'],
         ...s.fuel.map(x => [x.date, x.type, num(x.liters), num(x.price), num(x.cost), num(x.odo), x.notes])] },
       { name: 'Cheltuieli', rows: [['Data', 'Categorie', 'Descriere', 'Sumă (lei)'],
@@ -2195,7 +2198,7 @@
 
   function exportCsv() {
     const rows = [['Data', 'Venit net Bolt', 'Curse', 'Comision flota', 'Ore', 'Km', 'Note'],
-      ...db.days.map(d => [d.date, d.gross, num(d.trips), d.fleetFee, d.hours, d.km, String(d.notes || '').replace(/[;\n]/g, ' ')])];
+      ...db.days.map(d => [d.date, d.gross, d.trips ?? '', d.fleetFee, d.hours, d.km, String(d.notes || '').replace(/[;\n]/g, ' ')])];
     const csv = '﻿' + rows.map(r => r.join(';')).join('\n');
     downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), 'fotea-activitate.csv');
   }
