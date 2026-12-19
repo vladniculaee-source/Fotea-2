@@ -1234,6 +1234,24 @@
     return previous ? Number(previous.value) : '';
   }
 
+  function migrateLegacyFuelOdometers() {
+    (db.fuel || []).forEach((fuel, index) => {
+      const value = Number(fuel.odo);
+      if (!fuel.date || !Number.isFinite(value) || value <= 0) return;
+      const existing = odometerReadingForDate(fuel.date);
+      if (existing && !String(existing.id || '').startsWith('odo-start-')) return;
+      db.odometer.push({
+        id: 'odo-fuel-legacy-' + String(fuel.id || index),
+        date: fuel.date,
+        value,
+        km: 0,
+        notes: 'Citire preluată din istoricul alimentărilor',
+        recordedAt: Date.parse(fuel.date + 'T12:00:00Z') + index
+      });
+    });
+    recalculateOdometerHistory();
+  }
+
   /* =========================================================
      4. CALCULE
      ========================================================= */
@@ -2012,8 +2030,9 @@
         <form id="odoForm">
           <div class="formgrid">
             <div class="field"><label>Data</label><input name="date" type="date" value="${formDate()}" required></div>
-            <div class="field"><label>Kilometraj bord în această seară (km)</label><input name="value" type="number" min="118499" required placeholder="Ex. 118650"></div>
-            <div class="field"><label>Km parcurși de la ultima citire</label><input name="km" type="number" min="0" placeholder="Gol = se calculează automat"></div>
+            <div class="field"><label>Kilometraj bord în această seară (km)</label><input name="value" type="number" min="0" required placeholder="Ex. 118650"></div>
+            <div class="notice wide" id="carOdoPreview">Fotea calculează automat diferența față de ultima citire.</div>
+            <div class="notice wide" id="carOdoPreview">Fotea calculează automat kilometrii față de ultima citire salvată.</div>
             <div class="field"><label>Observații</label><input name="notes" placeholder="Ex. început evidență"></div>
           </div>
           <div class="formactions"><button class="btn primary" type="submit">Salvează kilometrajul</button></div>
@@ -2469,10 +2488,10 @@
   function exportWorkbook(s, filename, extraSheets = []) {
     const sheets = [
       ...extraSheets,
-      { name: 'Activitate', rows: [['Data', 'Venit net Bolt (lei)', 'Curse', 'Comision flotă (lei)', 'Ore', 'Km', 'Bonusuri (lei)', 'Bacșiș (lei)', 'Note'],
-        ...s.days.map(d => [d.date, num(d.gross), d.trips ?? '', num(d.fleetFee), num(d.hours), num(d.km), num(d.bonus), num(d.tips), d.notes])] },
-      { name: 'Alimentari', rows: [['Data', 'Combustibil', 'Litri', 'Preț/litru (lei)', 'Cost (lei)', 'Kilometraj', 'Note'],
-        ...s.fuel.map(x => [x.date, x.type, num(x.liters), num(x.price), num(x.cost), num(x.odo), x.notes])] },
+      { name: 'Activitate', rows: [['Data', 'Venit net Bolt (lei)', 'Curse', 'Comision flotă (lei)', 'Ore', 'Km calculați', 'Kilometraj bord', 'Bonusuri (lei)', 'Bacșiș (lei)', 'Note'],
+        ...s.days.map(d => [d.date, num(d.gross), d.trips ?? '', num(d.fleetFee), num(d.hours), getKmForDate(d.date), num(d.odo), num(d.bonus), num(d.tips), d.notes])] },
+      { name: 'Alimentari', rows: [['Data', 'Combustibil', 'Litri', 'Preț/litru (lei)', 'Cost (lei)', 'Kilometraj bord', 'Km calculați', 'Note'],
+        ...s.fuel.map(x => [x.date, x.type, num(x.liters), num(x.price), num(x.cost), num(x.odo), num(x.km), x.notes])] },
       { name: 'Cheltuieli', rows: [['Data', 'Categorie', 'Descriere', 'Sumă (lei)'],
         ...s.expenses.map(x => [x.date, x.category, x.description, num(x.amount)])] },
       { name: 'Kilometraj', rows: [['Data', 'Kilometraj bord (km)', 'Km parcurși', 'Observații'],
@@ -2999,11 +3018,12 @@
     if (form.id === 'fuelForm' && ['liters', 'price'].includes(e.target.name)) {
       form.elements.cost.value = (num(form.elements.liters.value) * num(form.elements.price.value)).toFixed(2);
     }
-    const odoField = form.elements.odo;
     const dateField = form.elements.date;
+    const odoField = form.id === 'odoForm' ? form.elements.value : form.elements.odo;
     const preview = form.id === 'dayForm' ? document.getElementById('dayOdoPreview')
-      : form.id === 'fuelForm' ? document.getElementById('fuelOdoPreview') : null;
-    if (odoField && dateField && preview && (e.target === odoField || e.target === dateField)) {
+      : form.id === 'fuelForm' ? document.getElementById('fuelOdoPreview')
+      : form.id === 'odoForm' ? document.getElementById('carOdoPreview') : null;
+    if (dateField && odoField && preview && (e.target === odoField || e.target === dateField)) {
       preview.textContent = odometerPreviewText(dateField.value, odoField.value);
     }
   });
@@ -3057,6 +3077,7 @@
   /* =========================================================
      13. PORNIRE
      ========================================================= */
+  migrateLegacyFuelOdometers();
   db.seedDone = true;
   save();
   render();
