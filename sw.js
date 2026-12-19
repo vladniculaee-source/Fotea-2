@@ -1,5 +1,5 @@
 // Fotea service worker – întâi rețeaua (versiunile noi apar imediat), cache doar fără semnal.
-const CACHE_NAME = 'fotea-v6-release';
+const CACHE_NAME = 'fotea-v7-odometer';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon.svg', './apple-touch-icon.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', event => {
