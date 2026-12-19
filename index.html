@@ -1121,6 +1121,119 @@
     return true;
   }
 
+  function latestOdometerReadings() {
+    const byDate = new Map();
+    db.odometer.forEach((item, index) => {
+      if (!item || !item.date || !Number.isFinite(Number(item.value))) return;
+      const stamp = Number(item.recordedAt) || index;
+      const old = byDate.get(item.date);
+      if (!old || stamp >= old.stamp) byDate.set(item.date, { item, stamp });
+    });
+    return [...byDate.values()]
+      .sort((a, b) => a.item.date.localeCompare(b.item.date))
+      .map(x => x.item);
+  }
+
+  function previousOdometerReading(date) {
+    const list = latestOdometerReadings().filter(x => x.date < date);
+    return list.length ? list[list.length - 1] : null;
+  }
+
+  function odometerReadingForDate(date) {
+    return latestOdometerReadings().find(x => x.date === date) || null;
+  }
+
+  function odometerPreviewText(date, rawValue) {
+    if (rawValue === '' || rawValue === null || rawValue === undefined) {
+      const previous = previousOdometerReading(date);
+      return previous
+        ? `Ultima citire: ${Number(previous.value).toLocaleString('ro-RO')} km (${longDate(previous.date)}). Introdu valoarea actuală din bord.`
+        : 'Introdu kilometrajul din bord. Fotea va calcula diferența față de ultima citire.';
+    }
+    const value = Number(rawValue);
+    if (!Number.isFinite(value) || value < 0) return 'Introdu un kilometraj valid.';
+    const previous = previousOdometerReading(date);
+    if (!previous) return 'Nu există o citire anterioară pentru comparație. Aceasta va deveni prima citire.';
+    const difference = value - Number(previous.value);
+    if (difference < 0) return `Atenție: valoarea este mai mică decât ultima citire (${Number(previous.value).toLocaleString('ro-RO')} km din ${longDate(previous.date)}).`;
+    return `Km calculați automat față de ${longDate(previous.date)}: ${difference.toLocaleString('ro-RO')} km.`;
+  }
+
+  function recalculateOdometerHistory() {
+    const readings = latestOdometerReadings();
+    let previous = null;
+    readings.forEach(item => {
+      const current = Number(item.value);
+      const isStart = String(item.id || '').startsWith('odo-start-');
+      item.km = isStart || !previous || !Number.isFinite(current)
+        ? 0
+        : Math.max(0, current - Number(previous.value));
+      previous = { date: item.date, value: current };
+    });
+    readings.forEach(item => {
+      db.days.filter(x => x.date === item.date).forEach(x => {
+        x.odo = Number(item.value);
+        x.km = Number(item.km);
+      });
+      db.fuel.filter(x => x.date === item.date).forEach(x => {
+        x.odo = Number(item.value);
+        x.km = Number(item.km);
+      });
+    });
+    return readings;
+  }
+
+  function saveOdometerReading(date, rawValue, notes = '') {
+    const value = Number(rawValue);
+    if (!date || !Number.isFinite(value) || value < 0) {
+      throw new Error('Introdu un kilometraj valid din bord.');
+    }
+    const previous = previousOdometerReading(date);
+    if (previous && value < Number(previous.value)) {
+      throw new Error(`Kilometrajul introdus este mai mic decât ultima citire (${Number(previous.value).toLocaleString('ro-RO')} km din ${longDate(previous.date)}).`);
+    }
+    const next = latestOdometerReadings().find(x => x.date > date);
+    if (next && value > Number(next.value)) {
+      throw new Error(`Valoarea este mai mare decât citirea deja salvată pentru ${longDate(next.date)}. Verifică data sau kilometrajul.`);
+    }
+
+    let reading = odometerReadingForDate(date);
+    if (!reading || String(reading.id || '').startsWith('odo-start-')) {
+      reading = { id: uid(), date, value, km: 0, notes, recordedAt: Date.now() };
+      db.odometer.push(reading);
+    } else {
+      reading.value = value;
+      reading.notes = notes || reading.notes || '';
+      reading.recordedAt = Date.now();
+    }
+    recalculateOdometerHistory();
+    return reading;
+  }
+
+  function getKmForDate(date) {
+    const reading = odometerReadingForDate(date);
+    if (reading) return Number(reading.km) || 0;
+    // Compatibilitate cu istoricul vechi introdus manual, înainte de kilometrajul automat.
+    return total(db.days.filter(x => x.date === date), 'km');
+  }
+
+  function totalKmBetween(start = null, end = null) {
+    const dates = new Set([
+      ...db.days.map(x => x.date),
+      ...db.odometer.map(x => x.date)
+    ]);
+    return round2([...dates]
+      .filter(date => (!start || date >= start) && (!end || date <= end))
+      .reduce((sum, date) => sum + getKmForDate(date), 0));
+  }
+
+  function suggestedOdometerValue(date) {
+    const current = odometerReadingForDate(date);
+    if (current) return Number(current.value);
+    const previous = previousOdometerReading(date);
+    return previous ? Number(previous.value) : '';
+  }
+
   /* =========================================================
      4. CALCULE
      ========================================================= */
@@ -1168,7 +1281,7 @@
       trips: total(days, 'trips'),
       revenuePerTrip: perUnit(revenue, total(days, 'trips')),
       hours: total(days, 'hours'),
-      km: total(days, 'km')
+      km: totalKmBetween(start, end)
     };
   }
 
@@ -1231,7 +1344,7 @@
   function tableDays(rows) {
     return table(
       ['Data', 'Venit net Bolt', 'Curse', 'Comision flotă', 'Ore', 'Km', 'Observații'],
-      rows.map(d => [d.date, money(d.gross), num(d.trips), money(d.fleetFee), dash(d.hours), dash(d.km), d.notes || '—']),
+      rows.map(d => [d.date, money(d.gross), num(d.trips), money(d.fleetFee), dash(d.hours), dash(getKmForDate(d.date)), d.notes || '—']),
       'Nicio zi înregistrată.',
       { list: 'days', items: rows, edit: true }
     );
@@ -1273,7 +1386,7 @@
         trips: total(entries, 'trips'),
         fleet: total(entries, 'fleetFee'),
         hours: total(entries, 'hours'),
-        km: total(entries, 'km'),
+        km: getKmForDate(date),
         bonus: total(entries, 'bonus'),
         tips: total(entries, 'tips'),
         other: total(s.expenses.filter(x => x.date === date), 'amount'),
@@ -1488,7 +1601,7 @@
     const todayTrips = total(todayRows, 'trips');
     const todayTripsRecorded = todayRows.some(d => d.trips !== undefined && d.trips !== null && d.trips !== '');
     const todayHours = total(todayRows, 'hours');
-    const todayKm = total(todayRows, 'km');
+    const todayKm = getKmForDate(today());
     const todayAverage = perUnit(todayRevenue, todayTrips);
     const todayProfit = todayRows.length ? todayStats.profit : null;
     const todayExtras = round2(total(todayRows, 'bonus') + total(todayRows, 'tips'));
@@ -1672,8 +1785,8 @@
       case 'tips':     return total(days, 'tips') > 0 ? money(total(days, 'tips')) : null;
       case 'hours':    return total(days, 'hours') > 0 ? total(days, 'hours').toFixed(1) + ' h' : null;
       case 'odo': {
-        const r = db.odometer.filter(x => x.date === date && !String(x.id).startsWith('odo-start')).slice(-1)[0]; // citirea de pornire nu contează
-        return r ? num(r.value).toLocaleString('ro-RO') + ' km' : null;
+        const r = odometerReadingForDate(date);
+        return r && !String(r.id).startsWith('odo-start') ? num(r.value).toLocaleString('ro-RO') + ' km' : null;
       }
       case 'petrol':   return fuelOf('Benzină').length ? fuelText(fuelOf('Benzină')) : null;
       case 'gpl':      return fuelOf('GPL').length ? fuelText(fuelOf('GPL')) : null;
@@ -1778,7 +1891,8 @@
             <div class="field"><label>Venit net după comisionul Bolt (lei)</label><input type="number" step="0.01" min="0" name="gross" value="${val('gross')}" placeholder="0,00" required></div>
             <div class="field"><label>Număr de curse</label><input type="number" step="1" min="0" name="trips" value="${val('trips')}" placeholder="Ex. 18" required></div>
             <div class="field"><label>Ore lucrate</label><input type="number" step="0.25" min="0" name="hours" value="${val('hours')}" placeholder="Ex. 8"></div>
-            <div class="field"><label>Kilometri parcurși în ziua respectivă</label><input type="number" min="0" name="km" value="${val('km')}" placeholder="Ex. 140"></div>
+            <div class="field"><label>Kilometraj bord (km)</label><input type="number" min="0" name="odo" value="${editing && editing.odo !== undefined ? esc(editing.odo) : ''}" placeholder="Ultima citire: ${suggestedOdometerValue(editing ? editing.date : formDate()) || '—'}" required></div>
+            <div class="notice wide" id="dayOdoPreview">${odometerPreviewText(editing ? editing.date : formDate(), editing && editing.odo !== undefined ? String(editing.odo) : '')}</div>
             <div class="field"><label>Bonusuri (lei)</label><input type="number" step="0.01" min="0" name="bonus" value="${val('bonus')}" placeholder="0"></div>
             <div class="field"><label>Bacșișuri (lei)</label><input type="number" step="0.01" min="0" name="tips" value="${val('tips')}" placeholder="0"></div>
             <div class="field wide"><label>Observații</label><input name="notes" value="${val('notes')}" placeholder="Opțional"></div>
@@ -1795,7 +1909,7 @@
 
   function viewFuel() {
     const items = byDateDesc(db.fuel);
-    const rows = items.map(x => [x.date, x.type, x.liters, x.price, money(x.cost), dash(x.odo)]);
+    const rows = items.map(x => [x.date, x.type, x.liters, x.price, money(x.cost), dash(x.odo), dash(x.km)]);
     return `
       ${pageHead('Alimentări', 'Evidență separată GPL și benzină')}
       <div class="card">
@@ -1806,7 +1920,8 @@
             <div class="field"><label>Litri</label><input type="number" name="liters" step="0.01" min="0" required placeholder="Ex. 32"></div>
             <div class="field"><label>Preț / litru (lei)</label><input type="number" name="price" step="0.001" min="0" required placeholder="Ex. 3.75"></div>
             <div class="field"><label>Total plătit (lei)</label><input type="number" name="cost" step="0.01" min="0" placeholder="Se calculează automat"></div>
-            <div class="field"><label>Kilometraj la alimentare</label><input type="number" name="odo" min="0" placeholder="Ex. 128500"></div>
+            <div class="field"><label>Kilometraj bord la alimentare (km)</label><input type="number" name="odo" min="0" placeholder="Ultima citire: ${suggestedOdometerValue(formDate()) || '—'}" required></div>
+            <div class="notice wide" id="fuelOdoPreview">${odometerPreviewText(formDate(), '')}</div>
             <div class="field wide"><label>Stație / observații</label><input name="notes" placeholder="Opțional"></div>
           </div>
           <div class="formactions"><button class="btn primary" type="submit">＋ Salvează alimentarea</button></div>
@@ -1820,7 +1935,7 @@
       </div>
       <div class="card section">
         <h3>Istoric alimentări</h3>
-        ${table(['Data', 'Tip', 'Litri', 'Preț/L', 'Total', 'Km bord'], rows, 'Nicio alimentare înregistrată.', { list: 'fuel', items })}
+        ${table(['Data', 'Tip', 'Litri', 'Preț/L', 'Total', 'Km bord', 'Km de la citirea anterioară'], rows, 'Nicio alimentare înregistrată.', { list: 'fuel', items })}
       </div>`;
   }
 
@@ -1852,7 +1967,8 @@
   }
 
   function viewCar() {
-    const last = db.odometer[db.odometer.length - 1];
+    const readings = latestOdometerReadings();
+    const last = readings.length ? readings[readings.length - 1] : null;
     const items = [...db.odometer].reverse();
     const rows = items.map(x => [x.date, num(x.value).toLocaleString('ro-RO'), dash(x.km), x.notes || '—']);
     return `
@@ -2135,18 +2251,33 @@
         fleetFee: round2(Math.max(0, gross) * num(db.settings.fleetRate) / 100),
         trips: x.trips === '' ? null : Math.max(0, Math.floor(num(x.trips))),
         hours: num(x.hours),
-        km: num(x.km),
+        km: 0,
+        odo: num(x.odo),
         bonus: num(x.bonus),
         tips: num(x.tips),
         notes: x.notes
       };
+      if (editingDayId && !db.days.some(d => d.id === editingDayId)) {
+        editingDayId = null;
+        alert('Înregistrarea nu mai există.');
+        render();
+        return;
+      }
+      try {
+        const reading = saveOdometerReading(x.date, x.odo, 'Citire din activitatea zilnică');
+        fields.odo = Number(reading.value);
+        fields.km = Number(reading.km) || 0;
+      } catch (err) {
+        alert(err.message || 'Nu am putut calcula kilometrii.');
+        return;
+      }
       if (editingDayId) {
         const existing = db.days.find(d => d.id === editingDayId);
-        if (!existing) { editingDayId = null; alert('Înregistrarea nu mai există.'); render(); return; }
         Object.assign(existing, fields);
       } else {
         db.days.push({ id: uid(), ...fields });
       }
+      recalculateOdometerHistory();
       clearNoActivity(x.date);
       editingDayId = null;
       prefill = null;
@@ -2155,11 +2286,18 @@
 
     fuelForm(form, x) {
       const liters = num(x.liters), price = num(x.price);
-      db.fuel.push({
-        id: uid(), date: x.date, type: x.type, liters, price,
-        cost: num(x.cost) || round2(liters * price),
-        odo: num(x.odo), notes: x.notes
-      });
+      try {
+        const reading = saveOdometerReading(x.date, x.odo, 'Citire la alimentare');
+        db.fuel.push({
+          id: uid(), date: x.date, type: x.type, liters, price,
+          cost: num(x.cost) || round2(liters * price),
+          odo: Number(reading.value), km: Number(reading.km) || 0, notes: x.notes
+        });
+        recalculateOdometerHistory();
+      } catch (err) {
+        alert(err.message || 'Nu am putut calcula kilometrii.');
+        return;
+      }
       clearNoActivity(x.date);
       commit();
     },
@@ -2171,11 +2309,13 @@
     },
 
     odoForm(form, x) {
-      const value = num(x.value);
-      const last = db.odometer[db.odometer.length - 1];
-      let km = num(x.km);
-      if (!km && last && value > num(last.value)) km = value - num(last.value);
-      db.odometer.push({ id: uid(), date: x.date, value, km, notes: x.notes });
+      try {
+        saveOdometerReading(x.date, x.value, x.notes || 'Citire manuală din secțiunea Mașina mea');
+        recalculateOdometerHistory();
+      } catch (err) {
+        alert(err.message || 'Nu am putut calcula kilometrii.');
+        return;
+      }
       clearNoActivity(x.date);
       commit();
     },
@@ -2273,9 +2413,9 @@
         : `<tr><td colspan="${headers.length}">Nu există înregistrări.</td></tr>`}</tbody></table>`;
 
     return t('Activitate', ['Data', 'Venit net Bolt', 'Curse', 'Comision flotă', 'Ore', 'Km', 'Note'],
-        s.days.map(d => [d.date, money(d.gross), num(d.trips), money(d.fleetFee), d.hours, d.km, d.notes]))
+        s.days.map(d => [d.date, money(d.gross), num(d.trips), money(d.fleetFee), d.hours, getKmForDate(d.date), d.notes]))
       + t('Alimentări', ['Data', 'Combustibil', 'Litri', 'Preț/litru', 'Cost', 'Km bord'],
-        s.fuel.map(x => [x.date, x.type, x.liters, x.price, money(x.cost), x.odo]))
+        s.fuel.map(x => [x.date, x.type, x.liters, x.price, money(x.cost), x.odo, x.km]))
       + t('Cheltuieli', ['Data', 'Categorie', 'Descriere', 'Sumă'],
         s.expenses.map(x => [x.date, x.category, x.description, money(x.amount)]))
       + t('Kilometraj', ['Data', 'Km bord', 'Km parcurși', 'Observații'],
@@ -2855,8 +2995,17 @@
       if (preview) preview.innerHTML = `Cost fix total pe zi: <b>${money(totalPerDay)}</b>. Fotea calculează automat începând cu data aleasă.`;
       return;
     }
-    if (!form || form.id !== 'fuelForm' || !['liters', 'price'].includes(e.target.name)) return;
-    form.elements.cost.value = (num(form.elements.liters.value) * num(form.elements.price.value)).toFixed(2);
+    if (!form) return;
+    if (form.id === 'fuelForm' && ['liters', 'price'].includes(e.target.name)) {
+      form.elements.cost.value = (num(form.elements.liters.value) * num(form.elements.price.value)).toFixed(2);
+    }
+    const odoField = form.elements.odo;
+    const dateField = form.elements.date;
+    const preview = form.id === 'dayForm' ? document.getElementById('dayOdoPreview')
+      : form.id === 'fuelForm' ? document.getElementById('fuelOdoPreview') : null;
+    if (odoField && dateField && preview && (e.target === odoField || e.target === dateField)) {
+      preview.textContent = odometerPreviewText(dateField.value, odoField.value);
+    }
   });
 
   // Poză de profil
