@@ -539,7 +539,46 @@
       background: var(--panel); color: var(--text); font-weight: 650; box-shadow: var(--shadow);
     }
 
-    /* =========================================================
+    /* Tutorial de început */
+    .tutorial-overlay {
+      position: fixed; inset: 0; z-index: 1200; display: grid; place-items: center;
+      padding: 18px; background: rgba(18, 12, 22, .68); backdrop-filter: blur(5px);
+    }
+    .tutorial-card {
+      width: min(100%, 480px); max-height: min(88dvh, 680px); overflow: auto;
+      padding: 22px; border-radius: 22px; background: var(--panel); color: var(--text);
+      box-shadow: var(--shadow-lg);
+    }
+    .tutorial-top, .tutorial-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .tutorial-brand { display: flex; align-items: center; gap: 9px; font-weight: 850; letter-spacing: -.3px; }
+    .tutorial-brand-mark {
+      display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px;
+      color: #fff; background: var(--brand); font-size: 19px;
+    }
+    .tutorial-close {
+      width: 38px; min-height: 38px; border: 0; border-radius: 11px;
+      background: var(--panel2); color: var(--muted); font-size: 22px;
+    }
+    .tutorial-progress { height: 6px; margin: 18px 0 22px; border-radius: 99px; overflow: hidden; background: var(--panel2); }
+    .tutorial-progress i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--brand); transition: width .2s ease; }
+    .tutorial-step-icon {
+      display: grid; place-items: center; width: 58px; height: 58px; margin-bottom: 14px;
+      border-radius: 17px; background: var(--accent-soft); color: var(--accent-text); font-size: 28px;
+    }
+    .tutorial-kicker { color: var(--accent-text); font-size: 11px; font-weight: 800; letter-spacing: .09em; }
+    .tutorial-card h2 { margin: 6px 0 9px; font-size: clamp(23px, 5vw, 29px); line-height: 1.15; letter-spacing: -.7px; }
+    .tutorial-card p { margin: 0; color: var(--muted); line-height: 1.55; }
+    .tutorial-tip { margin-top: 18px; padding: 13px 14px; border: 1px solid var(--line); border-radius: 13px; background: var(--panel2); font-size: 13px; }
+    .tutorial-tip b { display: block; margin-bottom: 3px; color: var(--accent-text); }
+    .tutorial-footer { margin-top: 22px; }
+    .tutorial-footer .btn { min-width: 112px; }
+    .tutorial-footnote { margin-top: 12px !important; text-align: center; font-size: 11px; }
+    @media (max-width: 430px) {
+      .tutorial-card { padding: 18px; border-radius: 19px; }
+      .tutorial-footer .btn { min-width: 0; }
+    }
+
+        /* =========================================================
        9. ECRAN AUTENTIFICARE
        ========================================================= */
     #authGate {
@@ -764,6 +803,26 @@
     <nav class="mobilebar" id="mobileNav"></nav>
   </div>
 
+  <div id="tutorialOverlay" class="tutorial-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="tutorialTitle">
+    <section class="tutorial-card">
+      <div class="tutorial-top">
+        <div class="tutorial-brand"><span class="tutorial-brand-mark">F</span><span>Fotea · Ghid rapid</span></div>
+        <button class="tutorial-close" type="button" data-action="tutorialSkip" aria-label="Închide tutorialul">×</button>
+      </div>
+      <div class="tutorial-progress"><i id="tutorialProgress"></i></div>
+      <div class="tutorial-step-icon" id="tutorialIcon">👋</div>
+      <div class="tutorial-kicker" id="tutorialKicker">BUN VENIT</div>
+      <h2 id="tutorialTitle">Bine ai venit în Fotea!</h2>
+      <p id="tutorialText"></p>
+      <div class="tutorial-tip"><b>De reținut</b><span id="tutorialTip"></span></div>
+      <div class="tutorial-footer">
+        <button class="btn" id="tutorialBackBtn" type="button" data-action="tutorialBack">Înapoi</button>
+        <button class="btn primary" id="tutorialNextBtn" type="button" data-action="tutorialNext">Continuă</button>
+      </div>
+      <p class="tutorial-footnote">Poți relua tutorialul oricând din „Mai mult” → „Tutorial Fotea”.</p>
+    </section>
+  </div>
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
   'use strict';
@@ -919,7 +978,7 @@
     localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
   }
   let currentPage = 'dashboard';
-  let dailySummaryOpen = false;
+  let dailySummaryOpen = true;
 
   // Datele sunt scrise numai după identificarea contului; fiecare UID are propria cheie.
   // Datele vechi fără cont rămân păstrate separat și nu sunt atribuite automat niciunui utilizator.
@@ -1038,7 +1097,19 @@
   }
 
   function dataSignature(state) {
-    return JSON.stringify([state.settings, ...LIST_KEYS.map(k => (state[k] || []).map(x => x.id).sort()), [...(state.deleted || [])].sort()]);
+    const records = LIST_KEYS.map(k => [
+      k,
+      (state[k] || [])
+        .map(x => k === 'docs' ? x.id : x)
+        .sort((a, b) => String(a.id || a).localeCompare(String(b.id || b)))
+    ]);
+    return JSON.stringify([
+      state.settings,
+      records,
+      [...(state.deleted || [])].sort(),
+      state.checklist || {},
+      state.checklistAt || {}
+    ]);
   }
 
   function save() {
@@ -1152,7 +1223,7 @@
     return `<div class="tablewrap"><table>
       <thead><tr>${headers.map(h => `<th>${h}</th>`).join('')}${del ? '<th></th>' : ''}</tr></thead>
       <tbody>${rows.map((r, i) => `<tr>${r.map(v => `<td>${esc(v)}</td>`).join('')}${
-        del ? `<td class="cell-del">${deleteButton(del.list, del.items[i].id)}</td>` : ''
+        del ? `<td class="cell-del">${del.edit ? `<button class="btn ghost btn-edit" type="button" data-action="editDay" data-id="${esc(del.items[i].id)}">Editează</button>` : ''}${deleteButton(del.list, del.items[i].id)}</td>` : ''
       }</tr>`).join('')}</tbody>
     </table></div>`;
   }
@@ -1162,7 +1233,7 @@
       ['Data', 'Venit net Bolt', 'Curse', 'Comision flotă', 'Ore', 'Km', 'Observații'],
       rows.map(d => [d.date, money(d.gross), num(d.trips), money(d.fleetFee), dash(d.hours), dash(d.km), d.notes || '—']),
       'Nicio zi înregistrată.',
-      { list: 'days', items: rows }
+      { list: 'days', items: rows, edit: true }
     );
   }
 
@@ -1320,10 +1391,65 @@
       ${pageHead('Mai mult', 'Toate secțiunile aplicației')}
       <div class="morelist">
         ${PAGES.filter(p => !p.mobile).map(p => `<button type="button" data-go="${p.id}">${icon(p.icon)}${p.title}</button>`).join('')}
+        <button type="button" data-action="openTutorial">❔ Tutorial Fotea</button>
       </div>`;
   }
 
-  function printWeek(r) {
+  const TUTORIAL_RELEASE_AT = Date.parse('2026-12-16T19:14:00Z');
+
+  const TUTORIAL_STEPS = [
+    { icon: '👋', kicker: 'BUN VENIT', title: 'Bine ai venit în Fotea!', text: 'Fotea te ajută să ții într-un singur loc evidența activității, cheltuielilor și profitului mașinii tale.', tip: 'Completezi câteva informații, iar aplicația face calculele pentru tine.' },
+    { icon: '🚗', kicker: 'PASUL 1', title: 'Configurează mașina', text: 'În Setări introduci mașina, chiria, cartea de muncă, contabilitatea și comisionul flotei.', tip: 'Cheltuielile fixe se calculează automat. Nu trebuie să le introduci în fiecare seară.' },
+    { icon: '🧾', kicker: 'PASUL 2', title: 'Adaugă activitatea zilnică', text: 'Introdu venitul net afișat de Bolt, orele lucrate, kilometrii parcurși, bonusurile și bacșișurile.', tip: 'Venitul introdus este cel rămas după comisionul Bolt. Fotea calculează separat comisionul flotei.' },
+    { icon: '⛽', kicker: 'PASUL 3', title: 'Înregistrează alimentările', text: 'Adaugă separat alimentările GPL și benzină, cu litrii și suma plătită.', tip: 'Totalul alimentării se calculează automat când completezi litrii și prețul pe litru.' },
+    { icon: '🛣️', kicker: 'PASUL 4', title: 'Completează kilometrajul', text: 'Seara, trece valoarea de pe bord în secțiunea Mașina mea.', tip: 'Dacă lași necompletat câmpul „Km parcurși”, Fotea îi calculează din diferența dintre citiri.' },
+    { icon: '☑️', kicker: 'PASUL 5', title: 'Folosește checklistul de seară', text: 'Pe Dashboard găsești checklistul zilnic. Verifică veniturile, orele, kilometrajul, alimentările și cheltuielile.', tip: 'La elementele opționale poți apăsa „N-am avut” dacă nu ai avut bonusuri, bacșișuri sau alimentări.' },
+    { icon: '📊', kicker: 'PASUL 6', title: 'Vezi profitul și rapoartele', text: 'Fotea scade comisionul flotei, combustibilul, chiria, taxele și celelalte cheltuieli pentru a estima profitul.', tip: 'Din Rapoarte poți verifica situația săptămânală sau lunară și exporta datele în PDF ori Excel.' }
+  ];
+
+  let tutorialStep = 0;
+
+  function renderTutorial() {
+    const step = TUTORIAL_STEPS[tutorialStep];
+    document.getElementById('tutorialIcon').textContent = step.icon;
+    document.getElementById('tutorialKicker').textContent = step.kicker;
+    document.getElementById('tutorialTitle').textContent = step.title;
+    document.getElementById('tutorialText').textContent = step.text;
+    document.getElementById('tutorialTip').textContent = step.tip;
+    document.getElementById('tutorialProgress').style.width = ((tutorialStep + 1) / TUTORIAL_STEPS.length * 100) + '%';
+    document.getElementById('tutorialBackBtn').disabled = tutorialStep === 0;
+    document.getElementById('tutorialNextBtn').textContent = tutorialStep === TUTORIAL_STEPS.length - 1 ? 'Am înțeles' : 'Continuă';
+  }
+
+  function openTutorial() {
+    tutorialStep = 0;
+    renderTutorial();
+    document.getElementById('tutorialOverlay').classList.remove('hidden');
+  }
+
+  async function finishTutorial() {
+    document.getElementById('tutorialOverlay').classList.add('hidden');
+    if (!sync.user) return;
+    try { localStorage.setItem('fotea-tutorial-completed-' + sync.user.id, '1'); } catch {}
+    try {
+      const metadata = { ...(sync.user.user_metadata || {}), fotea_tutorial_completed: true };
+      const { data, error } = await sync.client.auth.updateUser({ data: metadata });
+      if (error) throw error;
+      if (data && data.user) sync.user = data.user;
+    } catch (err) {
+      console.warn('Nu am putut salva confirmarea tutorialului în profil:', err);
+    }
+  }
+
+  function maybeShowTutorial(user) {
+    const createdAt = Date.parse(user.created_at || '') || 0;
+    let completedOnDevice = false;
+    try { completedOnDevice = localStorage.getItem('fotea-tutorial-completed-' + user.id) === '1'; } catch {}
+    const completedInAccount = !!(user.user_metadata && user.user_metadata.fotea_tutorial_completed);
+    if (createdAt >= TUTORIAL_RELEASE_AT && !completedInAccount && !completedOnDevice) openTutorial();
+  }
+
+    function printWeek(r) {
     const css = REPORT_CSS + `.num{text-align:right}.off td{color:#8a958d}tfoot td{font-weight:bold;background:#f3eef6}`;
     const rows = r.per.map(p => `<tr class="${p.worked ? '' : 'off'}"><td>${dayName(p.date)} ${shortDate(p.date)}</td><td class="num">${p.worked ? money(p.revenue) : 'liber'}</td><td class="num">${p.tripsRecorded ? p.trips : '—'}</td><td class="num">${p.hours ? p.hours.toFixed(1) : '—'}</td><td class="num">${p.km || '—'}</td><td class="num">${moneyOrDash(p.revPerHour)}</td><td class="num">${money(p.fleet)}</td><td class="num">${money(p.fuel)}</td><td class="num">${money(p.other)}</td><td class="num">${money(p.fixed)}</td><td class="num">${money(p.profit)}</td><td class="num">${moneyOrDash(p.profitPerHour)}</td></tr>`).join('');
     const t = r.s;
@@ -1519,13 +1645,14 @@
   const defaultChecklistDate = () => (new Date().getHours() < 6 ? addDays(today(), -1) : today());
   let checklistDate = defaultChecklistDate();
   let prefill = null; // { date, fuelType } – completează formularele când vii din checklist
+  let editingDayId = null;
 
   const CHECK_ITEMS = [
-    { key: 'sales',    label: 'Vânzări Bolt',      hint: 'venitul zilei după comisionul Bolt', page: 'daily',    optional: false },
+    { key: 'sales',    label: 'Vânzări Bolt',      hint: 'venitul zilei după comisionul Bolt', page: 'daily',    optional: true },
     { key: 'trips',    label: 'Număr de curse',    hint: 'câte curse ai finalizat',             page: 'daily',    optional: true },
     { key: 'bonus',    label: 'Bonusuri',          hint: 'bonusurile primite de la Bolt',      page: 'daily',    optional: true },
     { key: 'tips',     label: 'Bacșișuri',         hint: 'dacă ai primit',                     page: 'daily',    optional: true },
-    { key: 'hours',    label: 'Ore lucrate',       hint: 'câte ore ai fost online',            page: 'daily',    optional: false },
+    { key: 'hours',    label: 'Ore lucrate',       hint: 'câte ore ai fost online',            page: 'daily',    optional: true },
     { key: 'odo',      label: 'Kilometri bord',    hint: 'valoarea actuală din bord',          page: 'car',      optional: false },
     { key: 'petrol',   label: 'Benzină',           hint: 'litri și suma plătită',              page: 'fuel',     optional: true, fuel: 'Benzină' },
     { key: 'gpl',      label: 'GPL',               hint: 'litri și suma plătită',              page: 'fuel',     optional: true, fuel: 'GPL' },
@@ -1564,18 +1691,19 @@
 
   function checklistState(date) {
     const skipped = new Set(db.checklist[date] || []);
+    const noActivity = skipped.has('__noActivity');
     const items = CHECK_ITEMS.map(it => {
       const value = checkValue(it.key, date);
-      const status = value ? 'done' : (it.optional && skipped.has(it.key) ? 'skip' : 'todo');
+      const status = noActivity ? 'skip' : (value ? 'done' : (it.optional && skipped.has(it.key) ? 'skip' : 'todo'));
       return { ...it, value, status };
     });
     const ok = items.filter(i => i.status !== 'todo').length;
-    return { items, ok, total: items.length };
+    return { items, ok, total: items.length, noActivity };
   }
 
   function viewChecklist() {
     const date = checklistDate;
-    const { items, ok, total: count } = checklistState(date);
+    const { items, ok, total: count, noActivity } = checklistState(date);
     const t = today(), y = addDays(t, -1);
     const dayLabel = date === t ? 'azi' : date === y ? 'ieri' : longDate(date);
     const allDone = ok === count;
@@ -1591,7 +1719,7 @@
       const details = groupItems.map(it => {
         const mark = it.status === 'done' ? '✓' : it.status === 'skip' ? '–' : '!';
         const sub = it.status === 'done' ? esc(it.value) : it.status === 'skip' ? 'Nu a fost cazul' : it.hint;
-        const skipButton = it.optional
+        const skipButton = it.optional && !noActivity
           ? `<button type="button" data-action="checkSkip" data-key="${it.key}">${it.status === 'skip' ? 'Anulează' : 'N-am avut'}</button>`
           : '';
         return `<div class="checkrow ${it.status}">
@@ -1616,36 +1744,47 @@
         <div class="checkdays">
           <button type="button" data-action="checkDay" data-date="${y}" class="${date === y ? 'active' : ''}">Ieri</button>
           <button type="button" data-action="checkDay" data-date="${t}" class="${date === t ? 'active' : ''}">Azi</button>
+          <button type="button" class="btn ghost" data-action="checkNoActivity" aria-pressed="${noActivity}">${noActivity ? 'Anulează marcarea' : 'Fără activitate'}</button>
         </div>
       </div>
       <div class="checkprogress${allDone ? ' alldone' : ''}">
-        <span>${allDone ? '✓ Ziua e completă' : `${ok} din ${count} completate`}</span>
+        <span>${noActivity ? '✓ Ziua este fără activitate' : allDone ? '✓ Ziua e completă' : `${ok} din ${count} completate`}</span>
         <div class="bar"><i style="width:${Math.round(ok / count * 100)}%"></i></div>
       </div>
-      <div class="checklist">${rows}</div>
+      <div class="checklist">${noActivity ? '<div class="notice">Ai confirmat că nu ai folosit mașina în această zi. Ziua este marcată ca „Fără activitate”.</div>' : rows}</div>
       <div class="checknote">Completezi o singură dată fiecare pagină; toate câmpurile aferente se bifează automat. Chiria, cartea de muncă, contabilitatea și comisionul flotei de ${esc(db.settings.fleetRate)}% se calculează automat.</div>
     </div>`;
   }
 
   const formDate = () => (prefill && prefill.date) || today();
 
+  function clearNoActivity(date) {
+    const keys = db.checklist[date] || [];
+    if (!keys.includes('__noActivity')) return;
+    db.checklist[date] = keys.filter(key => key !== '__noActivity');
+    db.checklistAt = { ...(db.checklistAt || {}), [date]: Date.now() };
+  }
+
   function viewDaily() {
+    const editing = editingDayId ? db.days.find(d => d.id === editingDayId) : null;
+    if (editingDayId && !editing) editingDayId = null;
+    const val = key => editing && editing[key] !== undefined && editing[key] !== null ? esc(editing[key]) : '';
     return `
-      ${pageHead('Activitate zilnică', 'Introdu venitul net după comisionul Bolt și activitatea mașinii')}
+      ${pageHead(editing ? 'Editează activitatea' : 'Activitate zilnică', 'Introdu venitul net după comisionul Bolt și activitatea mașinii')}
       <div class="card">
         <form id="dayForm">
           <div class="formgrid">
-            <div class="field"><label>Data</label><input type="date" name="date" value="${formDate()}" required></div>
-            <div class="field"><label>Venit net după comisionul Bolt (lei)</label><input type="number" step="0.01" min="0" name="gross" placeholder="0,00" required></div>
-            <div class="field"><label>Număr de curse</label><input type="number" step="1" min="0" name="trips" placeholder="Ex. 18" required></div>
-            <div class="field"><label>Ore lucrate</label><input type="number" step="0.25" min="0" name="hours" placeholder="Ex. 8"></div>
-            <div class="field"><label>Kilometri parcurși în ziua respectivă</label><input type="number" min="0" name="km" placeholder="Ex. 140"></div>
-            <div class="field"><label>Bonusuri (lei)</label><input type="number" step="0.01" min="0" name="bonus" placeholder="0"></div>
-            <div class="field"><label>Bacșișuri (lei)</label><input type="number" step="0.01" min="0" name="tips" placeholder="0"></div>
-            <div class="field wide"><label>Observații</label><input name="notes" placeholder="Opțional"></div>
+            <div class="field"><label>Data</label><input type="date" name="date" value="${editing ? esc(editing.date) : formDate()}" required></div>
+            <div class="field"><label>Venit net după comisionul Bolt (lei)</label><input type="number" step="0.01" min="0" name="gross" value="${val('gross')}" placeholder="0,00" required></div>
+            <div class="field"><label>Număr de curse</label><input type="number" step="1" min="0" name="trips" value="${val('trips')}" placeholder="Ex. 18" required></div>
+            <div class="field"><label>Ore lucrate</label><input type="number" step="0.25" min="0" name="hours" value="${val('hours')}" placeholder="Ex. 8"></div>
+            <div class="field"><label>Kilometri parcurși în ziua respectivă</label><input type="number" min="0" name="km" value="${val('km')}" placeholder="Ex. 140"></div>
+            <div class="field"><label>Bonusuri (lei)</label><input type="number" step="0.01" min="0" name="bonus" value="${val('bonus')}" placeholder="0"></div>
+            <div class="field"><label>Bacșișuri (lei)</label><input type="number" step="0.01" min="0" name="tips" value="${val('tips')}" placeholder="0"></div>
+            <div class="field wide"><label>Observații</label><input name="notes" value="${val('notes')}" placeholder="Opțional"></div>
           </div>
           <div class="notice section">Introdu doar suma netă afișată de Bolt după reținerea comisionului platformei. Aplicația calculează automat comisionul flotei din acest venit net.</div>
-          <div class="formactions"><button class="btn primary" type="submit">Salvează activitatea</button></div>
+          <div class="formactions"><button class="btn primary" type="submit">${editing ? 'Actualizează activitatea' : 'Salvează activitatea'}</button>${editing ? '<button class="btn" type="button" data-action="cancelDayEdit">Renunță</button>' : ''}</div>
         </form>
       </div>
       <div class="card section">
@@ -1966,6 +2105,7 @@
   function go(pageId) {
     if (!PAGES.some(p => p.id === pageId)) return;
     const changed = currentPage !== pageId;
+    if (pageId !== 'daily') editingDayId = null;
     currentPage = pageId;
     render({ transition: changed });
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1988,8 +2128,7 @@
   const FORMS = {
     dayForm(form, x) {
       const gross = num(x.gross);
-      db.days.push({
-        id: uid(),
+      const fields = {
         date: x.date,
         gross,
         boltFee: 0,
@@ -2000,7 +2139,17 @@
         bonus: num(x.bonus),
         tips: num(x.tips),
         notes: x.notes
-      });
+      };
+      if (editingDayId) {
+        const existing = db.days.find(d => d.id === editingDayId);
+        if (!existing) { editingDayId = null; alert('Înregistrarea nu mai există.'); render(); return; }
+        Object.assign(existing, fields);
+      } else {
+        db.days.push({ id: uid(), ...fields });
+      }
+      clearNoActivity(x.date);
+      editingDayId = null;
+      prefill = null;
       commit();
     },
 
@@ -2011,11 +2160,13 @@
         cost: num(x.cost) || round2(liters * price),
         odo: num(x.odo), notes: x.notes
       });
+      clearNoActivity(x.date);
       commit();
     },
 
     expenseForm(form, x) {
       db.expenses.push({ id: uid(), date: x.date, category: x.category, description: x.description, amount: num(x.amount) });
+      clearNoActivity(x.date);
       commit();
     },
 
@@ -2025,6 +2176,7 @@
       let km = num(x.km);
       if (!km && last && value > num(last.value)) km = value - num(last.value);
       db.odometer.push({ id: uid(), date: x.date, value, km, notes: x.notes });
+      clearNoActivity(x.date);
       commit();
     },
 
@@ -2378,6 +2530,7 @@
     sync.ready = true;
     showGate(false);
     render(); // autentificarea nu depinde de disponibilitatea temporară a sincronizării
+    maybeShowTutorial(user);
 
     const epoch = sync.epoch;
     const userId = user.id;
@@ -2536,6 +2689,13 @@
   }
 
   const ACTIONS = {
+    openTutorial,
+    tutorialBack() { if (tutorialStep > 0) { tutorialStep--; renderTutorial(); } },
+    tutorialNext() {
+      if (tutorialStep >= TUTORIAL_STEPS.length - 1) finishTutorial();
+      else { tutorialStep++; renderTutorial(); }
+    },
+    tutorialSkip() { finishTutorial(); },
     toggleTheme() { db.theme = db.theme === 'dark' ? 'light' : 'dark'; save(); render(); },
     toggleExport() {
       const menu = document.getElementById('exportMenu');
@@ -2568,7 +2728,33 @@
       commit();
     },
     toggleDaySummary() { dailySummaryOpen = !dailySummaryOpen; render(); },
+    editDay(el) {
+      const day = db.days.find(x => x.id === el.dataset.id);
+      if (!day) return;
+      editingDayId = day.id;
+      prefill = null;
+      go('daily');
+    },
+    cancelDayEdit() { editingDayId = null; render(); },
     checkDay(el) { checklistDate = el.dataset.date; render(); },
+    checkNoActivity() {
+      const keys = new Set(db.checklist[checklistDate] || []);
+      if (keys.has('__noActivity')) keys.delete('__noActivity');
+      else {
+        const hasData = db.days.some(x => x.date === checklistDate) ||
+          db.fuel.some(x => x.date === checklistDate) ||
+          db.expenses.some(x => x.date === checklistDate) ||
+          db.odometer.some(x => x.date === checklistDate && !String(x.id || '').startsWith('odo-start-'));
+        if (hasData) {
+          alert('Există deja activitate, kilometraj sau cheltuieli înregistrate pentru această zi. Corectează înregistrările înainte să o marchezi fără activitate.');
+          return;
+        }
+        keys.add('__noActivity');
+      }
+      db.checklist[checklistDate] = [...keys];
+      db.checklistAt = { ...(db.checklistAt || {}), [checklistDate]: Date.now() };
+      commit();
+    },
     checkAdd(el) {
       prefill = { date: checklistDate, fuelType: el.dataset.fuel || null };
       go(el.dataset.page);
@@ -2640,7 +2826,11 @@
       e.preventDefault();
       ACTIONS[e.target.dataset.action]?.(e.target);
     }
-    if (e.key === 'Escape') closeExportMenu();
+    if (e.key === 'Escape') {
+      closeExportMenu();
+      const overlay = document.getElementById('tutorialOverlay');
+      if (overlay && !overlay.classList.contains('hidden')) finishTutorial();
+    }
   });
 
   document.addEventListener('submit', e => {
