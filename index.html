@@ -919,7 +919,7 @@
     localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
   }
   let currentPage = 'dashboard';
-  let dailySummaryOpen = false;
+  let dailySummaryOpen = true;
 
   // Datele sunt scrise numai după identificarea contului; fiecare UID are propria cheie.
   // Datele vechi fără cont rămân păstrate separat și nu sunt atribuite automat niciunui utilizator.
@@ -1521,11 +1521,11 @@
   let prefill = null; // { date, fuelType } – completează formularele când vii din checklist
 
   const CHECK_ITEMS = [
-    { key: 'sales',    label: 'Vânzări Bolt',      hint: 'venitul zilei după comisionul Bolt', page: 'daily',    optional: false },
+    { key: 'sales',    label: 'Vânzări Bolt',      hint: 'venitul zilei după comisionul Bolt', page: 'daily',    optional: true },
     { key: 'trips',    label: 'Număr de curse',    hint: 'câte curse ai finalizat',             page: 'daily',    optional: true },
     { key: 'bonus',    label: 'Bonusuri',          hint: 'bonusurile primite de la Bolt',      page: 'daily',    optional: true },
     { key: 'tips',     label: 'Bacșișuri',         hint: 'dacă ai primit',                     page: 'daily',    optional: true },
-    { key: 'hours',    label: 'Ore lucrate',       hint: 'câte ore ai fost online',            page: 'daily',    optional: false },
+    { key: 'hours',    label: 'Ore lucrate',       hint: 'câte ore ai fost online',            page: 'daily',    optional: true },
     { key: 'odo',      label: 'Kilometri bord',    hint: 'valoarea actuală din bord',          page: 'car',      optional: false },
     { key: 'petrol',   label: 'Benzină',           hint: 'litri și suma plătită',              page: 'fuel',     optional: true, fuel: 'Benzină' },
     { key: 'gpl',      label: 'GPL',               hint: 'litri și suma plătită',              page: 'fuel',     optional: true, fuel: 'GPL' },
@@ -1564,18 +1564,19 @@
 
   function checklistState(date) {
     const skipped = new Set(db.checklist[date] || []);
+    const noActivity = skipped.has('__noActivity');
     const items = CHECK_ITEMS.map(it => {
       const value = checkValue(it.key, date);
-      const status = value ? 'done' : (it.optional && skipped.has(it.key) ? 'skip' : 'todo');
+      const status = noActivity ? 'skip' : (value ? 'done' : (it.optional && skipped.has(it.key) ? 'skip' : 'todo'));
       return { ...it, value, status };
     });
     const ok = items.filter(i => i.status !== 'todo').length;
-    return { items, ok, total: items.length };
+    return { items, ok, total: items.length, noActivity };
   }
 
   function viewChecklist() {
     const date = checklistDate;
-    const { items, ok, total: count } = checklistState(date);
+    const { items, ok, total: count, noActivity } = checklistState(date);
     const t = today(), y = addDays(t, -1);
     const dayLabel = date === t ? 'azi' : date === y ? 'ieri' : longDate(date);
     const allDone = ok === count;
@@ -1591,7 +1592,7 @@
       const details = groupItems.map(it => {
         const mark = it.status === 'done' ? '✓' : it.status === 'skip' ? '–' : '!';
         const sub = it.status === 'done' ? esc(it.value) : it.status === 'skip' ? 'Nu a fost cazul' : it.hint;
-        const skipButton = it.optional
+        const skipButton = it.optional && !noActivity
           ? `<button type="button" data-action="checkSkip" data-key="${it.key}">${it.status === 'skip' ? 'Anulează' : 'N-am avut'}</button>`
           : '';
         return `<div class="checkrow ${it.status}">
@@ -1616,13 +1617,14 @@
         <div class="checkdays">
           <button type="button" data-action="checkDay" data-date="${y}" class="${date === y ? 'active' : ''}">Ieri</button>
           <button type="button" data-action="checkDay" data-date="${t}" class="${date === t ? 'active' : ''}">Azi</button>
+          <button type="button" class="btn ghost" data-action="checkNoActivity" aria-pressed="${noActivity}">${noActivity ? 'Anulează marcarea' : 'Fără activitate'}</button>
         </div>
       </div>
       <div class="checkprogress${allDone ? ' alldone' : ''}">
-        <span>${allDone ? '✓ Ziua e completă' : `${ok} din ${count} completate`}</span>
+        <span>${noActivity ? '✓ Ziua este fără activitate' : allDone ? '✓ Ziua e completă' : `${ok} din ${count} completate`}</span>
         <div class="bar"><i style="width:${Math.round(ok / count * 100)}%"></i></div>
       </div>
-      <div class="checklist">${rows}</div>
+      <div class="checklist">${noActivity ? '<div class="notice">Ai confirmat că nu ai folosit mașina în această zi. Ziua este marcată ca „Fără activitate”.</div>' : rows}</div>
       <div class="checknote">Completezi o singură dată fiecare pagină; toate câmpurile aferente se bifează automat. Chiria, cartea de muncă, contabilitatea și comisionul flotei de ${esc(db.settings.fleetRate)}% se calculează automat.</div>
     </div>`;
   }
@@ -2569,6 +2571,24 @@
     },
     toggleDaySummary() { dailySummaryOpen = !dailySummaryOpen; render(); },
     checkDay(el) { checklistDate = el.dataset.date; render(); },
+    checkNoActivity() {
+      const keys = new Set(db.checklist[checklistDate] || []);
+      if (keys.has('__noActivity')) keys.delete('__noActivity');
+      else {
+        const hasData = db.days.some(x => x.date === checklistDate) ||
+          db.fuel.some(x => x.date === checklistDate) ||
+          db.expenses.some(x => x.date === checklistDate) ||
+          db.odometer.some(x => x.date === checklistDate && !String(x.id || '').startsWith('odo-start-'));
+        if (hasData) {
+          alert('Există deja activitate, kilometraj sau cheltuieli înregistrate pentru această zi. Corectează înregistrările înainte să o marchezi fără activitate.');
+          return;
+        }
+        keys.add('__noActivity');
+      }
+      db.checklist[checklistDate] = [...keys];
+      db.checklistAt = { ...(db.checklistAt || {}), [checklistDate]: Date.now() };
+      commit();
+    },
     checkAdd(el) {
       prefill = { date: checklistDate, fuelType: el.dataset.fuel || null };
       go(el.dataset.page);
