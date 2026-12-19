@@ -1038,7 +1038,19 @@
   }
 
   function dataSignature(state) {
-    return JSON.stringify([state.settings, ...LIST_KEYS.map(k => (state[k] || []).map(x => x.id).sort()), [...(state.deleted || [])].sort()]);
+    const records = LIST_KEYS.map(k => [
+      k,
+      (state[k] || [])
+        .map(x => k === 'docs' ? x.id : x)
+        .sort((a, b) => String(a.id || a).localeCompare(String(b.id || b)))
+    ]);
+    return JSON.stringify([
+      state.settings,
+      records,
+      [...(state.deleted || [])].sort(),
+      state.checklist || {},
+      state.checklistAt || {}
+    ]);
   }
 
   function save() {
@@ -1979,6 +1991,7 @@
   function go(pageId) {
     if (!PAGES.some(p => p.id === pageId)) return;
     const changed = currentPage !== pageId;
+    if (pageId !== 'daily') editingDayId = null;
     currentPage = pageId;
     render({ transition: changed });
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -2001,8 +2014,7 @@
   const FORMS = {
     dayForm(form, x) {
       const gross = num(x.gross);
-      db.days.push({
-        id: uid(),
+      const fields = {
         date: x.date,
         gross,
         boltFee: 0,
@@ -2013,7 +2025,17 @@
         bonus: num(x.bonus),
         tips: num(x.tips),
         notes: x.notes
-      });
+      };
+      if (editingDayId) {
+        const existing = db.days.find(d => d.id === editingDayId);
+        if (!existing) { editingDayId = null; alert('Înregistrarea nu mai există.'); render(); return; }
+        Object.assign(existing, fields);
+      } else {
+        db.days.push({ id: uid(), ...fields });
+      }
+      clearNoActivity(x.date);
+      editingDayId = null;
+      prefill = null;
       commit();
     },
 
@@ -2024,11 +2046,13 @@
         cost: num(x.cost) || round2(liters * price),
         odo: num(x.odo), notes: x.notes
       });
+      clearNoActivity(x.date);
       commit();
     },
 
     expenseForm(form, x) {
       db.expenses.push({ id: uid(), date: x.date, category: x.category, description: x.description, amount: num(x.amount) });
+      clearNoActivity(x.date);
       commit();
     },
 
@@ -2038,6 +2062,7 @@
       let km = num(x.km);
       if (!km && last && value > num(last.value)) km = value - num(last.value);
       db.odometer.push({ id: uid(), date: x.date, value, km, notes: x.notes });
+      clearNoActivity(x.date);
       commit();
     },
 
@@ -2581,6 +2606,14 @@
       commit();
     },
     toggleDaySummary() { dailySummaryOpen = !dailySummaryOpen; render(); },
+    editDay(el) {
+      const day = db.days.find(x => x.id === el.dataset.id);
+      if (!day) return;
+      editingDayId = day.id;
+      prefill = null;
+      go('daily');
+    },
+    cancelDayEdit() { editingDayId = null; render(); },
     checkDay(el) { checklistDate = el.dataset.date; render(); },
     checkNoActivity() {
       const keys = new Set(db.checklist[checklistDate] || []);
